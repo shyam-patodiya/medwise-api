@@ -1,0 +1,14 @@
+node_modules/
+dist/
+coverage/
+*.tsbuildinfo
+*.log
+
+# Secrets: only .env.example is committed
+.env
+.env.*
+!.env.example
+
+.idea/
+.vscode/
+.DS_Store
