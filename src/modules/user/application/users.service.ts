@@ -35,12 +35,24 @@ interface UserRow {
   pharmacistLicenceNo: string | null;
   status: 'active' | 'disabled';
   hasPin: boolean;
+  pinOwn: boolean;
+  licenceHistory: {
+    at: string;
+    byName: string;
+    from: string;
+    to: string;
+  }[];
   lastSignInAt: Date | null;
   rowVersion: number;
 }
 
 const COLUMNS = `id, name, mobile, email, pharmacist_licence_no AS "pharmacistLicenceNo",
-  status, pin_hash IS NOT NULL AS "hasPin", last_sign_in_at AS "lastSignInAt",
+  status, pin_hash IS NOT NULL AS "hasPin", pin_own AS "pinOwn",
+  (SELECT coalesce(json_agg(json_build_object('at', h.changed_at, 'byName', b.name,
+            'from', coalesce(h.from_licence, ''), 'to', coalesce(h.to_licence, ''))
+          ORDER BY h.changed_at, h.id), '[]'::json)
+     FROM user_licence_history h JOIN app_user b ON b.id = h.changed_by
+     WHERE h.user_id = app_user.id) AS "licenceHistory", last_sign_in_at AS "lastSignInAt",
   row_version AS "rowVersion"`;
 
 /** Managing the people of an owner. */
@@ -82,8 +94,14 @@ export class UsersService {
         client,
         users.map((u) => u.id),
       );
+      const approvers = await this.access.approverIds(
+        client,
+        users.map((user) => user.id),
+      );
       return {
-        items: users.map((user) => withAssignments(user, assignments)),
+        items: users.map((user) =>
+          withAssignments(user, assignments, approvers),
+        ),
         total: count.rows[0].total as number,
         nextCursor: rows.length > limit ? users[users.length - 1].id : null,
       };
@@ -91,11 +109,25 @@ export class UsersService {
   }
 
   async create(auth: AuthContext, dto: CreateUserDto) {
-    const pinHash = await hashSecret(dto.pin);
+    const pinHash = dto.pin ? await hashSecret(dto.pin) : null;
     return this.database.withContext(dbContext(auth), async (client) => {
       const role = await this.assignable(client, auth, 'create', dto);
       needsLicence(role, dto.pharmacistLicenceNo ?? null);
-      await this.checkPinLength(client, auth, dto.pin);
+      this.onlyOwnerLicence(auth, null, dto.pharmacistLicenceNo ?? null);
+      if (canApprove(role.rights)) {
+        if (dto.pin) {
+          throw new ApiException(
+            422,
+            'PIN_NOT_ALLOWED',
+            'Nobody can choose the PIN of a pharmacist. They set it when they sign in.',
+            'pin',
+          );
+        }
+      } else if (!dto.pin) {
+        throw new ApiException(400, 'VALIDATION', 'Enter a PIN.', 'pin');
+      } else {
+        await this.checkPinLength(client, auth, dto.pin);
+      }
       const { rows } = await client
         .query(
           `INSERT INTO app_user (org_id, name, mobile, email, pharmacist_licence_no, pin_hash)
@@ -112,6 +144,13 @@ export class UsersService {
         .catch(contactTaken);
       const id = rows[0].id as string;
       await this.assign(client, auth, id, role.id, dto.storeIds);
+      await this.keepLicence(
+        client,
+        auth,
+        id,
+        null,
+        dto.pharmacistLicenceNo ?? null,
+      );
       const user = await this.read(client, id);
       await this.log(client, auth, `Added user ${user.name}`, id, {
         newValue: user,
@@ -136,6 +175,8 @@ export class UsersService {
         dto.pharmacistLicenceNo === undefined
           ? before.pharmacistLicenceNo
           : dto.pharmacistLicenceNo;
+
+      this.onlyOwnerLicence(auth, before.pharmacistLicenceNo, licence);
 
       let roleIds = before.assignments.map((a) => a.roleId);
       let role: Role | undefined;
@@ -169,6 +210,13 @@ export class UsersService {
         .catch(contactTaken);
       if (rowCount !== 1) throw stale();
       if (role) await this.assign(client, auth, id, role.id, dto.storeIds!);
+      await this.keepLicence(
+        client,
+        auth,
+        id,
+        before.pharmacistLicenceNo,
+        licence,
+      );
       const after = await this.read(client, id);
       await this.log(client, auth, `Changed user ${after.name}`, id, {
         oldValue: before,
@@ -186,11 +234,39 @@ export class UsersService {
         id === auth.user.id
           ? await this.read(client, id)
           : await this.manageable(client, auth, id, 'edit');
+      if (user.approves) {
+        return this.refusals.refuse(
+          auth,
+          `Nobody can choose the PIN of ${user.name}. The Owner can reset it, and the pharmacist sets a new one.`,
+        );
+      }
       await client.query(
-        `UPDATE app_user SET pin_hash = $2, pin_failed_count = 0, pin_locked_until = NULL
+        `UPDATE app_user SET pin_hash = $2, pin_own = $3, pin_failed_count = 0, pin_locked_until = NULL
          WHERE id = $1`,
-        [id, hash],
+        [id, hash, id === auth.user.id],
       );
+      await this.log(client, auth, `Reset the PIN of ${user.name}`, id, {});
+    });
+  }
+
+  /** DEC-51: the Owner clears a pharmacist's PIN and never learns the new one. */
+  async resetPin(auth: AuthContext, id: string): Promise<void> {
+    await this.database.withContext(dbContext(auth), async (client) => {
+      const user = await this.read(client, id, 'FOR UPDATE');
+      if (!user.approves) {
+        throw new ApiException(
+          409,
+          'NOT_A_PHARMACIST',
+          'Set a new PIN for this person instead.',
+        );
+      }
+      await client.query(
+        `UPDATE app_user SET pin_hash = NULL, pin_own = false, pin_failed_count = 0, pin_locked_until = NULL
+         WHERE id = $1`,
+        [id],
+      );
+      // The next session starts with a code, so only this person can set the PIN.
+      await this.sessions.revokeUser(client, id);
       await this.log(client, auth, `Reset the PIN of ${user.name}`, id, {});
     });
   }
@@ -219,6 +295,36 @@ export class UsersService {
     });
   }
 
+  private onlyOwnerLicence(
+    auth: AuthContext,
+    before: string | null,
+    after: string | null,
+  ): void {
+    if (before !== after && !auth.isOwner) {
+      throw new ApiException(
+        403,
+        'NO_PERMISSION',
+        'Only the Owner can record or change a pharmacist licence number.',
+        'pharmacistLicenceNo',
+      );
+    }
+  }
+
+  private async keepLicence(
+    client: ClientBase,
+    auth: AuthContext,
+    userId: string,
+    before: string | null,
+    after: string | null,
+  ): Promise<void> {
+    if (before === after) return;
+    await client.query(
+      `INSERT INTO user_licence_history (org_id, user_id, from_licence, to_licence, changed_by)
+       VALUES ($1, $2, $3, $4, $5)`,
+      [auth.orgId, userId, before, after, auth.user.id],
+    );
+  }
+
   private async checkPinLength(
     client: ClientBase,
     auth: AuthContext,
@@ -244,6 +350,7 @@ export class UsersService {
     return withAssignments(
       rows[0] as UserRow,
       await this.access.assignmentsOf(client, [id]),
+      await this.access.approverIds(client, [id]),
     );
   }
 
@@ -356,9 +463,20 @@ export class UsersService {
   }
 }
 
-function withAssignments(user: UserRow, all: UserAssignment[]) {
+function withAssignments(
+  row: UserRow,
+  all: UserAssignment[],
+  approvers: Set<string>,
+) {
+  const { pinOwn, ...user } = row;
+  const approves = approvers.has(user.id);
+  // A PIN that someone else chose does not count for an approver (DEC-51).
+  const hasPin = user.hasPin && (pinOwn || !approves);
   return {
     ...user,
+    hasPin,
+    approves,
+    pinWaiting: approves && !hasPin,
     assignments: all
       .filter((a) => a.userId === user.id)
       .map(({ storeId, roleId, roleName, template }) => ({

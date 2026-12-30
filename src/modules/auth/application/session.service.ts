@@ -17,6 +17,7 @@ import {
 import type { AuthContext } from './auth-context.js';
 
 interface SessionRow {
+  byCode: boolean;
   id: string;
   userId: string;
   storeId: string | null;
@@ -42,12 +43,13 @@ export class SessionService {
     client: PoolClient,
     user: SignInUser,
     storeId: string | null,
+    byCode = false,
   ): Promise<{ id: string; token: string }> {
     const token = randomBytes(32).toString('base64url');
     const { rows } = await client.query(
-      `INSERT INTO user_session (org_id, user_id, store_id, token_hash)
-       VALUES ($1, $2, $3, $4) RETURNING id`,
-      [user.orgId, user.id, storeId, hashToken(token)],
+      `INSERT INTO user_session (org_id, user_id, store_id, token_hash, by_code)
+       VALUES ($1, $2, $3, $4, $5) RETURNING id`,
+      [user.orgId, user.id, storeId, hashToken(token), byCode],
     );
     return { id: rows[0].id as string, token };
   }
@@ -57,7 +59,7 @@ export class SessionService {
     const found = await this.database.withAuth(async (client) => {
       const { rows } = await client.query(
         `SELECT id, user_id AS "userId", store_id AS "storeId",
-                locked_at IS NOT NULL AS locked,
+                locked_at IS NOT NULL AS locked, by_code AS "byCode",
                 extract(epoch FROM now() - last_seen_at)::float8 AS "idleSeconds"
          FROM user_session WHERE token_hash = $1 AND revoked_at IS NULL`,
         [hashToken(token)],
@@ -100,6 +102,7 @@ export class SessionService {
       ...loaded.context,
       sessionId: session.id,
       locked: session.locked,
+      byCode: session.byCode,
     };
   }
 
@@ -127,6 +130,7 @@ export class SessionService {
       labels: {},
       organisationName: '',
       locked: false,
+      byCode: false,
     };
     if (!user.orgId) {
       return { context, idleMinutes: DEFAULT_IDLE_MINUTES, suspended: false };
@@ -155,6 +159,10 @@ export class SessionService {
         .filter((a) => a.storeId === null || a.storeId === chosen)
         .map((a) => a.roleId);
       context.rights = await this.access.rights(client, roleIds);
+      const approvers = await this.access.approverIds(client, [user.id]);
+      if (approvers.has(user.id) && !(user.pinHash && user.pinOwn)) {
+        context.user.mustSetPin = true;
+      }
       context.labels = await this.stores.labels(client);
       if (chosen) {
         idleMinutes = await this.stores.idleMinutes(client, chosen);
@@ -184,7 +192,12 @@ export class SessionService {
   }
 
   describe(auth: AuthContext) {
-    const { sessionId: _sessionId, orgId: _orgId, ...shown } = auth;
+    const {
+      sessionId: _sessionId,
+      orgId: _orgId,
+      byCode: _byCode,
+      ...shown
+    } = auth;
     return shown;
   }
 

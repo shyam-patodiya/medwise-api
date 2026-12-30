@@ -9,6 +9,7 @@ describe('validateEnv', () => {
       PORT: 3000,
       DATABASE_URL: url,
       AUTH_DATABASE_URL: url,
+      PLATFORM_DATABASE_URL: '',
       DATABASE_POOL_MAX: 10,
       CORS_ORIGINS: [],
       SWAGGER_ENABLED: true,

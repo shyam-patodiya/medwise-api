@@ -25,6 +25,7 @@ import {
 } from '@nestjs/swagger';
 import type { AuthContext } from '../../auth/application/auth-context.js';
 import { CurrentAuth } from '../../auth/api/current-auth.decorator.js';
+import { OwnerOnly } from '../../auth/api/owner-only.decorator.js';
 import { RequirePermission } from '../../auth/api/require-permission.decorator.js';
 import { UsersService } from '../application/users.service.js';
 import { CreateUserDto } from './dto/create-user.dto.js';
@@ -102,6 +103,17 @@ export class UsersController {
   @ApiBadRequestResponse({ description: 'The request is not valid' })
   @ApiNotFoundResponse({ description: 'No such record' })
   @ApiUnprocessableEntityResponse({ description: 'A business rule refuses it' })
+  @Post(':id/pin/reset')
+  @HttpCode(204)
+  @OwnerOnly()
+  @ApiOperation({ summary: 'Clear the PIN of a pharmacist' })
+  resetPin(
+    @CurrentAuth() auth: AuthContext,
+    @Param('id', ParseUUIDPipe) id: string,
+  ) {
+    return this.users.resetPin(auth, id);
+  }
+
   @RequirePermission('users', 'deactivate')
   @Post(':id/status')
   @HttpCode(200)

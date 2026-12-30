@@ -13,7 +13,7 @@ import {
   UserSignInService,
   type SignInUser,
 } from '../../user/application/user-sign-in.service.js';
-import type { AuthContext } from './auth-context.js';
+import { dbContext, type AuthContext } from './auth-context.js';
 import { OtpSender } from './otp-sender.js';
 import { SessionService } from './session.service.js';
 
@@ -152,7 +152,7 @@ export class SignInService {
         action: 'Signed in with a code',
         ipAddress,
       });
-      return this.sessions.create(client, user, storeId);
+      return this.sessions.create(client, user, storeId, true);
     });
     return {
       token: session.token,
@@ -191,12 +191,63 @@ export class SignInService {
     const storeId = auth.storeId;
     return this.database.withContext(
       { orgId: auth.orgId, userId: auth.user.id, storeIds: [storeId] },
-      async (client) =>
-        this.users.withPin(
-          client,
-          await this.access.userIdsOfStore(client, storeId),
-        ),
+      async (client) => {
+        const ids = await this.access.userIdsOfStore(client, storeId);
+        const people = await this.users.withPin(client, ids);
+        const approvers = await this.access.approverIds(client, ids);
+        // A pharmacist is listed only with a PIN nobody else chose (DEC-51).
+        return people
+          .filter((p) => p.pinOwn || !approvers.has(p.id))
+          .map(({ id, name }) => ({ id, name }));
+      },
     );
+  }
+
+  /** USR-03: the first PIN of a pharmacist, or the one after a reset. */
+  async setOwnPin(auth: AuthContext, pin: string, ipAddress?: string) {
+    if (!auth.storeId) {
+      throw new ApiException(403, 'STORE_NOT_CHOSEN', 'Choose a store first.');
+    }
+    if (!auth.user.mustSetPin) {
+      throw new ApiException(
+        409,
+        'PIN_ALREADY_SET',
+        'Your PIN is already set. The Owner can reset it.',
+      );
+    }
+    if (!auth.byCode) {
+      throw new ApiException(
+        403,
+        'CODE_SIGN_IN_NEEDED',
+        'Sign out and sign in again with a code, then set your PIN.',
+      );
+    }
+    const length = auth.settings!.pinLength;
+    if (pin.length !== length) {
+      throw new ApiException(
+        400,
+        'VALIDATION',
+        `The PIN must be ${length} digits.`,
+        'pin',
+      );
+    }
+    const hash = await hashSecret(pin);
+    await this.database.withContext(dbContext(auth), async (client) => {
+      await this.users.setOwnPin(client, auth.user.id, hash);
+      await this.audit.write(client, {
+        orgId: auth.orgId,
+        storeId: auth.storeId,
+        userId: auth.user.id,
+        eventType: 'user',
+        action: 'Pharmacist set an own PIN',
+        ipAddress,
+      });
+    });
+    const user = await this.database.withAuth((client) =>
+      this.users.findById(client, auth.user.id),
+    );
+    const { context } = await this.sessions.load(user!, auth.storeId);
+    return this.sessions.describe({ ...context, sessionId: auth.sessionId });
   }
 
   async switchUser(

@@ -51,6 +51,21 @@ export class AccessService {
   }
 
   /** Live assignments of the users, including those of inactive roles. */
+  /** Those who approve prescriptions in any store (USR-03). */
+  async approverIds(
+    client: ClientBase,
+    userIds: string[],
+  ): Promise<Set<string>> {
+    const { rows } = await client.query(
+      `SELECT DISTINCT a.user_id AS "userId" FROM user_store_role a
+       JOIN role r ON r.id = a.role_id AND r.is_active
+       JOIN role_permission p ON p.role_id = r.id AND p.module = 'compliance' AND p.can_approve
+       WHERE a.user_id = ANY ($1::uuid[]) AND a.revoked_at IS NULL`,
+      [userIds],
+    );
+    return new Set(rows.map((row) => row.userId as string));
+  }
+
   async assignmentsOf(
     client: ClientBase,
     userIds: string[],

@@ -14,6 +14,7 @@ export async function startApp(database: string, controllers: Type[] = []) {
   const logins = {
     app: [`${database}_app`, 'pharmacy_app'],
     auth: [`${database}_auth`, 'pharmacy_auth'],
+    platform: [`${database}_platform`, 'pharmacy_platform'],
   };
   const urlFor = (target: string, user?: string) => {
     const url = new URL(adminUrl!);
@@ -44,6 +45,7 @@ export async function startApp(database: string, controllers: Type[] = []) {
 
   process.env.DATABASE_URL = urlFor(database, logins.app[0]);
   process.env.AUTH_DATABASE_URL = urlFor(database, logins.auth[0]);
+  process.env.PLATFORM_DATABASE_URL = urlFor(database, logins.platform[0]);
   process.env.AUTH_RATE_LIMIT_PER_MINUTE = '1000';
   const { AppModule } = await import('../../src/app.module.js');
   const { configureApp } = await import('../../src/app.setup.js');

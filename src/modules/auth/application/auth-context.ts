@@ -6,7 +6,14 @@ import type { StoreSummary } from '../../store/application/store-access.service.
 /** The signed-in person, rebuilt from the session on every request. */
 export interface AuthContext {
   sessionId: string;
-  user: { id: string; name: string; mobile: string; isPlatform: boolean };
+  user: {
+    id: string;
+    name: string;
+    mobile: string;
+    isPlatform: boolean;
+    /** A pharmacist without a PIN of their own sets one first (USR-03). */
+    mustSetPin?: boolean;
+  };
   /** null for a Logicwise console user. */
   orgId: string | null;
   storeId: string | null;
@@ -20,6 +27,8 @@ export interface AuthContext {
   settings?: { pinLength: number; idleTimeoutSec: number };
   /** The counter is locked until a PIN is accepted (AUT-04). */
   locked: boolean;
+  /** The session began with a one-time code, not a PIN switch. */
+  byCode: boolean;
 }
 
 /** The database context of a request. Only the signed-in session supplies it. */

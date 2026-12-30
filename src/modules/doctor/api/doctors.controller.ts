@@ -61,7 +61,7 @@ export class DoctorsController {
   @ApiConflictResponse({
     description: 'The registration number is already used',
   })
-  @RequirePermission('billing', 'create')
+  @RequirePermission('catalogue', 'create')
   @Post()
   create(@CurrentAuth() auth: AuthContext, @Body() dto: CreateDoctorDto) {
     return this.doctors.create(auth, dto);
@@ -73,7 +73,7 @@ export class DoctorsController {
   @ApiConflictResponse({
     description: 'The registration number is already used',
   })
-  @RequirePermission('billing', 'create')
+  @RequirePermission('catalogue', 'edit')
   @Put(':id')
   update(
     @CurrentAuth() auth: AuthContext,
@@ -86,7 +86,7 @@ export class DoctorsController {
   @ApiOperation({ summary: 'Switch a doctor off or on' })
   @ApiOkResponse({ type: DoctorItemDto })
   @ApiNotFoundResponse({ description: 'No such record' })
-  @RequirePermission('billing', 'create')
+  @RequirePermission('catalogue', 'edit')
   @Put(':id/status')
   status(
     @CurrentAuth() auth: AuthContext,

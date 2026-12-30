@@ -19,7 +19,8 @@ export interface AuditEntry {
     | 'master'
     | 'customer'
     | 'opd'
-    | 'export';
+    | 'export'
+    | 'tax';
   action: string;
   entityType?: string;
   entityId?: string;

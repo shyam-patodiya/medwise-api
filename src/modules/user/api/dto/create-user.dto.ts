@@ -33,9 +33,10 @@ export class CreateUserDto {
   @MaxLength(60)
   pharmacistLicenceNo?: string | null;
 
-  /** For switching at the counter. Its length is a store setting. */
+  /** For switching at the counter. Left out for a pharmacist, who sets their own (DEC-51). */
+  @ValidateIf(present)
   @Matches(/^\d{4,6}$/, { message: 'Enter a PIN of digits.' })
-  pin!: string;
+  pin?: string;
 
   @IsUUID()
   roleId!: string;

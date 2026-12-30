@@ -2,7 +2,7 @@
 
 Every requirement of the Final MVP PRD v1.4 (with ORG-06 and BIL-20), section 8, and where it stands. The PRD governs; this file only tracks progress. It covers this backend; screens belong to the frontend.
 
-Last updated: 2026-12-30 (rechecked: build, lint, 22 unit, 36 end-to-end and 94 database checks passed)
+Last updated: 2026-12-30 (rechecked: build, lint, 22 unit, 41 end-to-end and 94 database checks passed)
 
 ## Development done so far
 
@@ -10,7 +10,7 @@ Last updated: 2026-12-30 (rechecked: build, lint, 22 unit, 36 end-to-end and 94 
 
 | Area | Built |
 | --- | --- |
-| Project | NestJS 12, PostgreSQL with row-level security, migrations 0001 to 0005 (43 tables), Swagger at `/api/docs` |
+| Project | NestJS 12, PostgreSQL with row-level security, migrations 0001 to 0007 (48 tables), Swagger at `/api/docs` |
 | Sign-in | Email or mobile code, attempt limits, idle timeout, store choice, PIN switch, counter lock |
 | Roles and permissions | Three default roles and Cashier, 12 permission modules, custom roles, delegation limits, change history, safe deactivation |
 | Users | Add, edit, disable, reset PIN, search, roles for each store |
@@ -53,9 +53,9 @@ When a requirement is finished or changed, update its row, the totals and the da
 
 | | Total | ✅ Done | 🟡 Partly | 🗄️ Database only | ⬜ Not started |
 | --- | --: | --: | --: | --: | --: |
-| Tier A | 104 | 32 | 16 | 41 | 15 |
+| Tier A | 104 | 32 | 17 | 41 | 14 |
 | Tier B | 32 | 10 | 2 | 12 | 8 |
-| **A and B** | 136 | 42 | 18 | 53 | 23 |
+| **A and B** | 136 | 42 | 19 | 53 | 22 |
 
 ## By module (tier A and B)
 
@@ -66,7 +66,7 @@ When a requirement is finished or changed, update its row, the totals and the da
 | Permission matrix | 9 | 7 | 2 | 0 | 0 |
 | Audit | 4 | 1 | 3 | 0 | 0 |
 | Customer console | 5 | 0 | 2 | 1 | 2 |
-| Organisation and store | 6 | 4 | 1 | 0 | 1 |
+| Organisation and store | 6 | 4 | 2 | 0 | 0 |
 | User management | 6 | 6 | 0 | 0 | 0 |
 | Medicine catalogue | 10 | 0 | 0 | 9 | 1 |
 | Suppliers | 2 | 2 | 0 | 0 | 0 |
@@ -168,7 +168,7 @@ Follows PRD section 21 (module dependencies).
 | ORG-03 | Store attributes | B | ✅ Done | State, city, opening date, store code |
 | ORG-04 | Store switcher | A | ✅ Done | Store choice API; showing the active store is a screen task |
 | ORG-05 | Structured store ID | B | ✅ Done | Codes like MH-PUN-R-001. Official city code list still to come (DEC-26) |
-| ORG-06 | Legal entity and store tax profile | A | ⬜ Not started | Needs new tables. Billing depends on it |
+| ORG-06 | Legal entity and store tax profile | A | 🟡 Partly | Legal entity, GST registrations, status check and posting state. Legal name change and the copy on bills not built. The frontend does not call it yet |
 
 ### User management
 
@@ -176,10 +176,10 @@ Follows PRD section 21 (module dependencies).
 | --- | --- | :-: | --- | --- |
 | USR-01 | Owner creates Store Administrator | A | ✅ Done |  |
 | USR-02 | Staff users | A | ✅ Done |  |
-| USR-03 | Pharmacist role control | A | ✅ Done | Only the Owner; licence number required |
+| USR-03 | Pharmacist role control | A | ✅ Done | Only the Owner; licence number required and its history kept (DEC-51). The licence on each approval comes with billing |
 | USR-04 | Staff list | A | ✅ Done | With role, status, last sign-in |
 | USR-05 | Reassign stores | A | ✅ Done |  |
-| USR-06 | Reset PIN and edit user | A | ✅ Done |  |
+| USR-06 | Reset PIN and edit user | A | ✅ Done | A pharmacist sets their own PIN after a code sign-in (DEC-51). The frontend does not call this yet |
 | USR-07 | Attendant IDs without access | D | ⏸ Later |  |
 
 ### Medicine catalogue

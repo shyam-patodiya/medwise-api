@@ -1,3 +1,4 @@
+import { TaxModule } from './modules/tax/tax.module.js';
 import { Module } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
 import { AppController } from './app.controller.js';
@@ -33,6 +34,7 @@ import { AuditModule } from './modules/audit/audit.module.js';
     AuthModule,
     PlatformModule,
     StoreModule,
+    TaxModule,
     UserModule,
     RoleModule,
     MedicineModule,

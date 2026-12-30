@@ -3,6 +3,8 @@ export interface Env {
   PORT: number;
   DATABASE_URL: string;
   AUTH_DATABASE_URL: string;
+  /** Empty until the Logicwise console is set up. */
+  PLATFORM_DATABASE_URL: string;
   AUTH_RATE_LIMIT_PER_MINUTE: number;
   DATABASE_POOL_MAX: number;
   CORS_ORIGINS: string[];
@@ -48,6 +50,11 @@ export function validateEnv(raw: Record<string, unknown>): Env {
     problems.push('AUTH_DATABASE_URL must start with postgresql://');
   }
 
+  const platformDatabaseUrl = read('PLATFORM_DATABASE_URL');
+  if (platformDatabaseUrl && !/^postgres(ql)?:\/\//.test(platformDatabaseUrl)) {
+    problems.push('PLATFORM_DATABASE_URL must start with postgresql://');
+  }
+
   const smtpUser = read('SMTP_USER');
   const smtpPassword = read('SMTP_PASSWORD');
   if (!smtpUser !== !smtpPassword) {
@@ -70,6 +77,7 @@ export function validateEnv(raw: Record<string, unknown>): Env {
     PORT: readInteger('PORT', 3000, 65535),
     DATABASE_URL: databaseUrl,
     AUTH_DATABASE_URL: authDatabaseUrl,
+    PLATFORM_DATABASE_URL: platformDatabaseUrl,
     AUTH_RATE_LIMIT_PER_MINUTE: readInteger(
       'AUTH_RATE_LIMIT_PER_MINUTE',
       20,

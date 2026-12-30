@@ -26,6 +26,38 @@ export class StoreAccessService {
     return rows;
   }
 
+  async stateCode(client: ClientBase, storeId: string): Promise<string> {
+    const { rows } = await client.query(
+      'SELECT state_code AS code FROM store WHERE id = $1',
+      [storeId],
+    );
+    return (rows[0]?.code as string | undefined) ?? '';
+  }
+
+  /** For the console: the stores whose name, or account name, holds the text. */
+  async idsNamed(client: ClientBase, text: string): Promise<string[]> {
+    const { rows } = await client.query(
+      `SELECT s.id FROM store s JOIN organisation o ON o.id = s.org_id
+       WHERE strpos(lower(s.name || ' ' || o.name), lower($1)) > 0`,
+      [text],
+    );
+    return rows.map((row) => row.id as string);
+  }
+
+  async namesOf(client: ClientBase, ids: string[]) {
+    const { rows } = await client.query(
+      `SELECT s.id, s.name, s.state_code AS "stateCode", o.name AS "accountName"
+       FROM store s JOIN organisation o ON o.id = s.org_id WHERE s.id = ANY ($1::uuid[])`,
+      [ids],
+    );
+    return new Map(
+      rows.map((row) => [
+        row.id as string,
+        row as { name: string; stateCode: string; accountName: string },
+      ]),
+    );
+  }
+
   /** store_setting is limited by store, so the store must be in the transaction context. */
   async idleMinutes(client: ClientBase, storeId: string): Promise<number> {
     const { rows } = await client.query(

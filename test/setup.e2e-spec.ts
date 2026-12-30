@@ -28,7 +28,8 @@ describe.skipIf(!adminUrl)('setup: store, users and roles (e2e)', () => {
   const person = (mobile: string, roleName: string, stores = [store1]) => ({
     name: `${roleName} ${mobile.slice(-2)}`,
     mobile,
-    pin: '1234',
+    // A pharmacist sets their own PIN (DEC-51).
+    ...(roleName === 'Pharmacist' ? {} : { pin: '1234' }),
     roleId: role[roleName],
     storeIds: stores,
   });
@@ -250,7 +251,8 @@ describe.skipIf(!adminUrl)('setup: store, users and roles (e2e)', () => {
 
   it('limits a Store Administrator', async () => {
     admin = (await server.signIn(ADMIN)).token;
-    await call('get', 'store', admin).expect(403);
+    await call('get', 'store', admin).expect(200);
+    await call('put', 'store', admin, { rowVersion: 1 }).expect(403);
     const listed = await call('get', 'users', admin).expect(200);
     await call(
       'post',

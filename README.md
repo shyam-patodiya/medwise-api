@@ -13,6 +13,14 @@ Backend for the Pharmacy Operations platform. NestJS 12, Node.js 24, PostgreSQL 
    `psql -U postgres -d pharmacy -v ON_ERROR_STOP=1 -f database/migrations/0003_counter_lock_licences_return_approval.sql`
    `psql -U postgres -d pharmacy -v ON_ERROR_STOP=1 -f database/migrations/0004_master_data_fields.sql`
    `psql -U postgres -d pharmacy -v ON_ERROR_STOP=1 -f database/migrations/0005_money_permission_modules.sql`
+   `psql -U postgres -d pharmacy -v ON_ERROR_STOP=1 -f database/migrations/0006_pharmacist_pin.sql`
+   `psql -U postgres -d pharmacy -v ON_ERROR_STOP=1 -f database/migrations/0007_tax_status.sql`
+
+   For the Logicwise console (the tax evidence check), create its database login, add `PLATFORM_DATABASE_URL` to `.env` and add a System Administrator:
+
+   `CREATE ROLE platform_login LOGIN PASSWORD 'choose-one' IN ROLE pharmacy_platform;`
+
+   `INSERT INTO app_user (name, mobile, is_platform) VALUES ('Logicwise admin', '<mobile>', true);`
 4. Create the login the API uses. psql asks for its new password:
    `psql -U postgres -d pharmacy -c "CREATE ROLE api_login LOGIN IN ROLE pharmacy_app" -c "\password api_login"`
 5. Create the login for sign-in in the same way:
@@ -53,6 +61,8 @@ psql -U postgres -d pharmacy_test -q -v ON_ERROR_STOP=1 -f database/migrations/0
 psql -U postgres -d pharmacy_test -q -v ON_ERROR_STOP=1 -f database/migrations/0003_counter_lock_licences_return_approval.sql
 psql -U postgres -d pharmacy_test -q -v ON_ERROR_STOP=1 -f database/migrations/0004_master_data_fields.sql
 psql -U postgres -d pharmacy_test -q -v ON_ERROR_STOP=1 -f database/migrations/0005_money_permission_modules.sql
+psql -U postgres -d pharmacy_test -q -v ON_ERROR_STOP=1 -f database/migrations/0006_pharmacist_pin.sql
+psql -U postgres -d pharmacy_test -q -v ON_ERROR_STOP=1 -f database/migrations/0007_tax_status.sql
 psql -U postgres -d pharmacy_test -f database/test.sql
 dropdb -U postgres pharmacy_test
 ```

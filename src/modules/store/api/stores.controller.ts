@@ -31,11 +31,11 @@ import { StoreSettingsItemDto } from './dto/store-settings-item.dto.js';
 @ApiBearerAuth()
 @ApiUnauthorizedResponse({ description: 'Sign in required' })
 @ApiForbiddenResponse({ description: 'Not allowed' })
-@OwnerOnly()
 @Controller()
 export class StoresController {
   constructor(private readonly stores: StoresService) {}
 
+  @OwnerOnly()
   @ApiOperation({ summary: 'Add a store, up to the limit of the plan' })
   @ApiCreatedResponse({ type: StoreItemDto })
   @ApiBadRequestResponse({ description: 'The request is not valid' })
@@ -53,6 +53,7 @@ export class StoresController {
     return this.stores.accountSettings(auth);
   }
 
+  @OwnerOnly()
   @ApiOperation({ summary: 'Change the switches of the account' })
   @ApiOkResponse({ type: AccountSettingsItemDto })
   @ApiBadRequestResponse({ description: 'The request is not valid' })
@@ -72,6 +73,7 @@ export class StoresController {
     return this.stores.profile(auth);
   }
 
+  @OwnerOnly()
   @ApiOperation({ summary: 'Change the profile of the chosen store' })
   @ApiOkResponse({ type: StoreItemDto })
   @ApiBadRequestResponse({ description: 'The request is not valid' })
@@ -91,6 +93,7 @@ export class StoresController {
     return this.stores.settings(auth);
   }
 
+  @OwnerOnly()
   @ApiOperation({ summary: 'Change the settings of the chosen store' })
   @ApiOkResponse({ type: StoreSettingsItemDto })
   @ApiBadRequestResponse({ description: 'The request is not valid' })
@@ -105,6 +108,7 @@ export class StoresController {
     return this.stores.updateSettings(auth, dto);
   }
 
+  @OwnerOnly()
   @ApiOperation({ summary: 'Change the words shown for modules and roles' })
   @ApiOkResponse({ type: LabelsItemDto })
   @ApiBadRequestResponse({ description: 'The request is not valid' })

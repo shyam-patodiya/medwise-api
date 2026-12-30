@@ -142,5 +142,103 @@ describe.skipIf(!adminUrl)(
         session.token,
       ).expect(200);
     });
+
+    it("leaves a pharmacist's PIN and licence to the right people", async () => {
+      const roles = (await call('get', 'roles').expect(200)).body as {
+        id: string;
+        name: string;
+      }[];
+      const roleId = (name: string) => roles.find((r) => r.name === name)!.id;
+      const storeIds = [
+        (await call('get', 'auth/me').expect(200)).body.storeId,
+      ];
+      const find = async (id: string) => {
+        const list = (await call('get', 'users?limit=100').expect(200)).body;
+        return (list.items as { id: string; rowVersion: number }[]).find(
+          (u) => u.id === id,
+        )!;
+      };
+      const pharmacist = {
+        name: 'Meera',
+        mobile: '9800000061',
+        pharmacistLicenceNo: 'PH-1',
+        roleId: roleId('Pharmacist'),
+        storeIds,
+      };
+
+      const chosen = await call('post', 'users', {
+        ...pharmacist,
+        pin: '1111',
+      }).expect(422);
+      expect(chosen.body).toMatchObject({
+        code: 'PIN_NOT_ALLOWED',
+        field: 'pin',
+      });
+      const made = (await call('post', 'users', pharmacist).expect(201)).body;
+      expect(made).toMatchObject({
+        approves: true,
+        pinWaiting: true,
+        hasPin: false,
+      });
+      expect(made.licenceHistory).toMatchObject([
+        { byName: 'Demo Owner', from: '', to: 'PH-1' },
+      ]);
+      await call('post', `users/${made.id}/pin`, { pin: '1111' }).expect(403);
+
+      // The pharmacist signs in with a code and sets the PIN.
+      const session = (await server.signIn(pharmacist.mobile)) as {
+        token: string;
+        user?: { mustSetPin?: boolean };
+      };
+      expect(session.user?.mustSetPin).toBe(true);
+      await call('post', 'auth/pin', { pin: '12' }, session.token).expect(400);
+      const set = await call(
+        'post',
+        'auth/pin',
+        { pin: '2468' },
+        session.token,
+      ).expect(200);
+      expect(set.body.user.mustSetPin).toBeUndefined();
+      const again = await call(
+        'post',
+        'auth/pin',
+        { pin: '1357' },
+        session.token,
+      ).expect(409);
+      expect(again.body.code).toBe('PIN_ALREADY_SET');
+      const counter = (await call('get', 'auth/counter-users').expect(200))
+        .body as { id: string }[];
+      expect(counter.map((p) => p.id)).toContain(made.id);
+
+      const changed = await call('put', `users/${made.id}`, {
+        pharmacistLicenceNo: 'PH-2',
+        rowVersion: (await find(made.id)).rowVersion,
+      }).expect(200);
+      expect(changed.body.licenceHistory.at(-1)).toMatchObject({
+        from: 'PH-1',
+        to: 'PH-2',
+      });
+
+      // A reset ends the pharmacist's session and leaves the PIN to them.
+      await call('post', `users/${made.id}/pin/reset`).expect(204);
+      await call('get', 'auth/me', undefined, session.token).expect(401);
+      expect(await find(made.id)).toMatchObject({
+        pinWaiting: true,
+        hasPin: false,
+      });
+
+      // A Cashier does not add doctors (DEC-52).
+      await call('post', 'users', {
+        name: 'Priya',
+        mobile: '9800000062',
+        pin: '1234',
+        roleId: roleId('Cashier'),
+        storeIds,
+      }).expect(201);
+      const cashier = (await server.signIn('9800000062')).token;
+      const doctor = { name: 'Dr A', regNo: 'R-1', active: true };
+      await call('post', 'doctors', doctor, cashier).expect(403);
+      await call('post', 'doctors', doctor).expect(201);
+    });
   },
 );

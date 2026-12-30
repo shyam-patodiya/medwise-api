@@ -3,6 +3,7 @@ import {
   Controller,
   Get,
   HttpCode,
+  Ip,
   Post,
   Put,
   Req,
@@ -28,6 +29,7 @@ import { SignInService } from '../application/sign-in.service.js';
 import { AllowWhenLocked } from './allow-when-locked.decorator.js';
 import { CurrentAuth } from './current-auth.decorator.js';
 import { ChooseStoreDto } from './dto/choose-store.dto.js';
+import { SetOwnPinDto } from './dto/set-own-pin.dto.js';
 import { RequestCodeDto } from './dto/request-code.dto.js';
 import { LockCounterDto } from './dto/lock-counter.dto.js';
 import { SwitchUserDto } from './dto/switch-user.dto.js';
@@ -127,6 +129,17 @@ export class AuthController {
     @Req() request: AuthRequest,
   ) {
     return this.sessions.lock(auth, dto.storeId, request.ip);
+  }
+
+  @Post('pin')
+  @HttpCode(200)
+  @ApiOperation({ summary: 'Set my own PIN, after a sign-in with a code' })
+  setOwnPin(
+    @CurrentAuth() auth: AuthContext,
+    @Body() dto: SetOwnPinDto,
+    @Ip() ip: string,
+  ) {
+    return this.signIn.setOwnPin(auth, dto.pin, ip);
   }
 
   @ApiOperation({ summary: 'People of the store who can switch in by PIN' })

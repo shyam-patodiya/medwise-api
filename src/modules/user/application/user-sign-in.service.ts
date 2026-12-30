@@ -9,6 +9,8 @@ export interface SignInUser {
   status: 'active' | 'disabled';
   isPlatform: boolean;
   pinHash: string | null;
+  /** The person set the PIN themself. */
+  pinOwn: boolean;
   pinLocked: boolean;
   pinLockedForSec: number;
 }
@@ -17,7 +19,7 @@ export const PIN_MAX_ATTEMPTS = 3;
 const PIN_LOCK = `interval '5 minutes'`;
 
 const COLUMNS = `id, org_id AS "orgId", name, mobile, status,
-  is_platform AS "isPlatform", pin_hash AS "pinHash",
+  is_platform AS "isPlatform", pin_hash AS "pinHash", pin_own AS "pinOwn",
   coalesce(pin_locked_until > now(), false) AS "pinLocked",
   coalesce(extract(epoch FROM pin_locked_until - now()), 0)::float8 AS "pinLockedForSec"`;
 
@@ -41,14 +43,27 @@ export class UserSignInService {
   async withPin(
     client: ClientBase,
     ids: string[],
-  ): Promise<{ id: string; name: string }[]> {
+  ): Promise<{ id: string; name: string; pinOwn: boolean }[]> {
     const { rows } = await client.query(
-      `SELECT id, name FROM app_user
+      `SELECT id, name, pin_own AS "pinOwn" FROM app_user
        WHERE id = ANY ($1::uuid[]) AND status = 'active' AND pin_hash IS NOT NULL
        ORDER BY name`,
       [ids],
     );
     return rows;
+  }
+
+  /** The person's own choice. Needs the owner's database context. */
+  async setOwnPin(
+    client: ClientBase,
+    id: string,
+    pinHash: string,
+  ): Promise<void> {
+    await client.query(
+      `UPDATE app_user SET pin_hash = $2, pin_own = true, pin_failed_count = 0, pin_locked_until = NULL
+       WHERE id = $1`,
+      [id, pinHash],
+    );
   }
 
   async markSignedIn(client: ClientBase, id: string): Promise<void> {
