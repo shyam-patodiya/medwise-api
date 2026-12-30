@@ -5,7 +5,21 @@ export interface AuditEntry {
   orgId?: string | null;
   storeId?: string | null;
   userId?: string | null;
-  eventType: 'signin' | 'blocked' | 'user' | 'role' | 'store' | 'settings';
+  eventType:
+    | 'signin'
+    | 'blocked'
+    | 'user'
+    | 'role'
+    | 'store'
+    | 'settings'
+    | 'catalogue'
+    | 'schedule'
+    | 'gst'
+    | 'price'
+    | 'master'
+    | 'customer'
+    | 'opd'
+    | 'export';
   action: string;
   entityType?: string;
   entityId?: string;

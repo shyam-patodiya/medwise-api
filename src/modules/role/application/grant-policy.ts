@@ -38,13 +38,19 @@ export function canGrant(caller: Caller, role: RoleFacts): boolean {
   return !canApprove(role.rights) && holdsAll(caller.rights, role.rights);
 }
 
+/** Acts on something seen under another module, so these have no view of their own. */
+const WITHOUT_VIEW: PermissionModule[] = ['advance', 'refund'];
+
 /** Puts actions in a fixed order, and any right also gives view. */
 export function normaliseRights(rights: Rights): Rights {
   const result: Rights = {};
   for (const module of MODULES) {
     const wanted = rights[module] ?? [];
     if (!wanted.length) continue;
-    result[module] = ACTIONS.filter((a) => a === 'view' || wanted.includes(a));
+    result[module] = ACTIONS.filter(
+      (a) =>
+        wanted.includes(a) || (a === 'view' && !WITHOUT_VIEW.includes(module)),
+    );
   }
   return result;
 }

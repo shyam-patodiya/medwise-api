@@ -3,6 +3,7 @@ import type { ClientBase } from 'pg';
 import { ApiException } from '../../../common/errors/api-error.exception.js';
 import { notFound, stale } from '../../../common/errors/record-errors.js';
 import { hashSecret } from '../../../common/security/secret-hash.js';
+import { likeText } from '../../../database/paged.js';
 import { DatabaseService } from '../../../database/database.service.js';
 import { AuditService } from '../../audit/application/audit.service.js';
 import { RefusalService } from '../../audit/application/refusal.service.js';
@@ -56,15 +57,25 @@ export class UsersService {
   ) {}
 
   /** Users of the store of the session. */
-  list(auth: AuthContext, page: { cursor?: string; limit?: number }) {
+  list(
+    auth: AuthContext,
+    page: { cursor?: string; limit?: number; search?: string },
+  ) {
     const limit = page.limit ?? 50;
     return this.database.withContext(dbContext(auth), async (client) => {
       const ids = await this.access.userIdsOfStore(client, auth.storeId!);
+      const matching = `id = ANY ($1::uuid[])
+        AND (name ILIKE $2 OR mobile LIKE $2 OR email ILIKE $2)`;
+      const params = [ids, `%${likeText(page.search ?? '')}%`];
+      const count = await client.query(
+        `SELECT count(*)::int AS total FROM app_user WHERE ${matching}`,
+        params,
+      );
       const { rows } = await client.query(
         `SELECT ${COLUMNS} FROM app_user
-         WHERE id = ANY ($1::uuid[]) AND ($2::uuid IS NULL OR id > $2)
-         ORDER BY id LIMIT $3`,
-        [ids, page.cursor ?? null, limit + 1],
+         WHERE ${matching} AND ($3::uuid IS NULL OR id > $3)
+         ORDER BY id LIMIT $4`,
+        [...params, page.cursor ?? null, limit + 1],
       );
       const users = (rows as UserRow[]).slice(0, limit);
       const assignments = await this.access.assignmentsOf(
@@ -73,6 +84,7 @@ export class UsersService {
       );
       return {
         items: users.map((user) => withAssignments(user, assignments)),
+        total: count.rows[0].total as number,
         nextCursor: rows.length > limit ? users[users.length - 1].id : null,
       };
     });

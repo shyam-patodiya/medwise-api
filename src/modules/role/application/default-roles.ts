@@ -12,7 +12,8 @@ const rights = (letters: Record<string, string>): Rights =>
   );
 
 /**
- * The three default roles of PRD v1.4, section 7 (DEC-05, DEC-07, DEC-37, DEC-40).
+ * The three default roles of PRD v1.4, section 7 (DEC-05, DEC-07, DEC-37, DEC-40),
+ * with the money modules of DEC-45 to DEC-48 and the Cashier role.
  * database/seed-dev.sql holds the same values.
  */
 export const DEFAULT_ROLES = {
@@ -23,6 +24,9 @@ export const DEFAULT_ROLES = {
       catalogue: 'VCEDX',
       purchase: 'VCEDX',
       billing: 'VCEDAX',
+      payment: 'VCEDA',
+      advance: 'C',
+      refund: 'CA',
       compliance: 'VX',
       opd: 'VCEDX',
       report: 'VX',
@@ -36,10 +40,22 @@ export const DEFAULT_ROLES = {
       inventory: 'VCEX',
       catalogue: 'V',
       purchase: 'VCEX',
+      payment: 'VCED',
+      advance: 'C',
       opd: 'VCEX',
       report: 'VX',
       users: 'VCED',
       permission: 'VCE',
+    }),
+  },
+  /** A ready-made custom role (DEC-05 keeps three standard ones). */
+  cashier: {
+    name: 'Cashier',
+    rights: rights({
+      inventory: 'V',
+      catalogue: 'V',
+      billing: 'VC',
+      payment: 'VCE',
     }),
   },
   pharmacist: {
@@ -49,6 +65,7 @@ export const DEFAULT_ROLES = {
       catalogue: 'VCE',
       purchase: 'VC',
       billing: 'VCD',
+      payment: 'V',
       compliance: 'VCAX',
       opd: 'VCE',
     }),

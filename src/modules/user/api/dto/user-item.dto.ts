@@ -22,4 +22,6 @@ export class UserItemDto {
 export class UsersListResultDto {
   items!: UserItemDto[];
   nextCursor!: string | null;
+  /** Of all pages of this search. */
+  total!: number;
 }

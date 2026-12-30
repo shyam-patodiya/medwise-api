@@ -8,6 +8,7 @@ import { ApiException } from '../../../common/errors/api-error.exception.js';
 import type { AuthRequest } from '../application/auth-context.js';
 import { SessionService } from '../application/session.service.js';
 import { ALLOW_WHEN_LOCKED } from './allow-when-locked.decorator.js';
+import { BEFORE_ANY_STORE } from './before-any-store.decorator.js';
 import { OWNER_ONLY } from './owner-only.decorator.js';
 import { IS_PUBLIC } from './public.decorator.js';
 import {
@@ -43,7 +44,7 @@ export class AuthGuard implements CanActivate {
       throw new ApiException(403, 'COUNTER_LOCKED', 'The counter is locked.');
     }
 
-    const needed = this.reflector.getAllAndOverride<RequiredPermission>(
+    const needed = this.reflector.getAllAndOverride<RequiredPermission[]>(
       PERMISSION,
       targets,
     );
@@ -52,14 +53,19 @@ export class AuthGuard implements CanActivate {
       targets,
     );
     if (!needed && !ownerOnly) return true;
-    if (!auth.storeId) {
+    const firstStore =
+      auth.isOwner &&
+      auth.stores.length === 0 &&
+      this.reflector.getAllAndOverride<boolean>(BEFORE_ANY_STORE, targets);
+    if (!auth.storeId && !firstStore) {
       throw new ApiException(403, 'STORE_NOT_CHOSEN', 'Choose a store first.');
     }
     const refused =
       ownerOnly && !auth.isOwner
         ? 'Refused an Owner-only action'
-        : needed && !auth.rights[needed.module]?.includes(needed.action)
-          ? `Refused ${needed.module}.${needed.action}`
+        : needed &&
+            !needed.some((n) => auth.rights[n.module]?.includes(n.action))
+          ? `Refused ${needed.map((n) => `${n.module}.${n.action}`).join(' or ')}`
           : null;
     if (refused) {
       await this.sessions.recordBlocked(auth, refused, request.ip);

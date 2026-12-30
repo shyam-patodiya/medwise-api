@@ -47,8 +47,8 @@ describe.skipIf(!adminUrl)('setup: store, users and roles (e2e)', () => {
 
   afterAll(() => server?.stop());
 
-  it('starts with the three roles of the PRD', async () => {
-    expect(Object.keys(role)).toHaveLength(3);
+  it('starts with the three roles of the PRD and the Cashier role', async () => {
+    expect(Object.keys(role)).toHaveLength(4);
     for (const preset of Object.values(DEFAULT_ROLES)) {
       const { body } = await call('get', `roles/${role[preset.name]}`, owner);
       expect(body.rights).toEqual(preset.rights);

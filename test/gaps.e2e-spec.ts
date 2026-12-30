@@ -1,0 +1,146 @@
+import { readFileSync } from 'node:fs';
+import { adminUrl, bearer, startApp } from './support/app.js';
+
+const OWNER = '9800000001';
+const NEW_OWNER = '9800000050';
+
+describe.skipIf(!adminUrl)(
+  'audit log, first store, money modules (e2e)',
+  () => {
+    let server: Awaited<ReturnType<typeof startApp>>;
+    let token: string;
+
+    const call = (
+      method: 'get' | 'post' | 'put',
+      path: string,
+      body?: object,
+      as = token,
+    ) => {
+      const test = server.api()[method](`/api/v1/${path}`).set(bearer(as));
+      return body ? test.send(body) : test;
+    };
+
+    beforeAll(async () => {
+      server = await startApp('medwise_e2e_gaps');
+      await server.db.query(readFileSync('database/seed-dev.sql', 'utf8'));
+      token = (await server.signIn(OWNER)).token;
+      const storeId = (await server.db.query('SELECT id FROM store')).rows[0]
+        .id;
+      await call('put', 'auth/store', { storeId }).expect(200);
+    }, 60_000);
+
+    afterAll(() => server?.stop());
+
+    it('keeps the rights of a module the screen does not send', async () => {
+      const roles = (await call('get', 'roles').expect(200)).body as {
+        id: string;
+        name: string;
+      }[];
+      const id = roles.find((r) => r.name === 'Cashier')!.id;
+      const before = (await call('get', `roles/${id}`).expect(200)).body;
+      expect(before.rights.payment).toEqual(['view', 'create', 'edit']);
+
+      const kept = await call('put', `roles/${id}`, {
+        permissions: { inventory: ['view'] },
+        rowVersion: before.rowVersion,
+        reason: 'Counter only',
+      }).expect(200);
+      expect(kept.body.rights.payment).toEqual(before.rights.payment);
+      const reply = await call('put', `roles/${id}`, {
+        permissions: { payment: [], advance: ['create'] },
+        rowVersion: kept.body.rowVersion,
+        reason: 'No dues here',
+      });
+      expect(reply.body).not.toHaveProperty('code');
+      const cleared = reply;
+      expect(cleared.body.rights.payment).toBeUndefined();
+      expect(cleared.body.rights.advance).toEqual(['create']);
+    });
+
+    it('shows the owner the audit log, filtered, and exports it', async () => {
+      const all = (await call('get', 'audit-log?pageSize=100').expect(200))
+        .body;
+      expect(all.total).toBeGreaterThan(2);
+      expect(all.users).toContain('Demo Owner');
+      expect(all.items[0]).toMatchObject({
+        type: 'role',
+        userName: 'Demo Owner',
+        accountName: 'Demo Pharmacy',
+        storeName: '',
+      });
+      expect(all.items[0].detail).toContain('rights:');
+
+      const today = new Intl.DateTimeFormat('en-CA', {
+        timeZone: 'Asia/Kolkata',
+      }).format(new Date());
+      const filtered = (
+        await call(
+          'get',
+          `audit-log?type=signin&userName=Demo%20Owner&search=code&from=${today}&to=${today}&sortKey=user`,
+        ).expect(200)
+      ).body;
+      expect(filtered.total).toBe(1);
+      expect(
+        (await call('get', 'audit-log?userName=Nobody').expect(200)).body.total,
+      ).toBe(0);
+
+      const file = await call('get', 'audit-log/export?type=role').expect(200);
+      expect(file.headers['content-type']).toContain('text/csv');
+      expect(file.text.split('\r\n')[0]).toBe(
+        '"At","Store","User","Type","Action","Detail"',
+      );
+      expect(
+        (await call('get', 'audit-log?type=export').expect(200)).body.total,
+      ).toBe(1);
+    });
+
+    it('searches the users of the store and counts them', async () => {
+      const found = (await call('get', 'users?search=demo').expect(200)).body;
+      expect(found).toMatchObject({ total: 1, nextCursor: null });
+      expect(
+        (await call('get', 'users?search=zzz').expect(200)).body.total,
+      ).toBe(0);
+    });
+
+    it('lets an owner with no store sign in and add the first one', async () => {
+      await server.db.query(`
+      WITH org AS (
+        INSERT INTO organisation (name, address, state_code, plan_name, store_limit, renewal_date)
+        VALUES ('New Pharmacy', 'Road', 'MH', 'Starter', 1, '2030-01-01') RETURNING id
+      ), person AS (
+        INSERT INTO app_user (org_id, name, mobile) SELECT id, 'New Owner', '${NEW_OWNER}' FROM org RETURNING id, org_id
+      ), owner AS (
+        INSERT INTO role (org_id, name, template, is_system) SELECT id, 'Owner', 'owner', true FROM org RETURNING id, org_id
+      )
+      INSERT INTO user_store_role (org_id, user_id, role_id)
+      SELECT person.org_id, person.id, owner.id FROM person, owner`);
+      const session = await server.signIn(NEW_OWNER);
+      expect(session.storeId).toBeNull();
+
+      const refused = await call(
+        'get',
+        'audit-log',
+        undefined,
+        session.token,
+      ).expect(403);
+      expect(refused.body.code).toBe('STORE_NOT_CHOSEN');
+      const store = {
+        name: 'First',
+        companyName: 'New Pharmacy',
+        storeType: 'R',
+        address: 'Road',
+        city: 'Pune',
+        stateCode: 'MH',
+      };
+      const added = await call('post', 'stores', store, session.token).expect(
+        201,
+      );
+      await call(
+        'put',
+        'auth/store',
+        { storeId: added.body.id },
+        session.token,
+      ).expect(200);
+    });
+  },
+);

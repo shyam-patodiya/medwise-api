@@ -59,6 +59,8 @@ function reasonFor(
   throw reasonNeeded();
 }
 
+const MONEY_MODULES = ['payment', 'advance', 'refund'] as const;
+
 @Injectable()
 export class RolesService {
   constructor(
@@ -131,9 +133,7 @@ export class RolesService {
       if (source.template === 'owner') {
         return this.refusals.refuse(auth, 'The Owner role cannot be copied.');
       }
-      const rights = dto.permissions
-        ? this.read(dto.permissions)
-        : source.rights;
+      const rights = this.merged(source.rights, dto.permissions);
       if (
         !auth.isOwner &&
         (source.template === 'admin' ||
@@ -169,9 +169,7 @@ export class RolesService {
         return this.refusals.refuse(auth, 'The Owner role cannot be edited.');
       }
       if (before.rowVersion !== dto.rowVersion) throw stale();
-      const rights = dto.permissions
-        ? this.read(dto.permissions)
-        : before.rights;
+      const rights = this.merged(before.rights, dto.permissions);
       if (!auth.isOwner) {
         if (before.template === 'admin' || before.isSystem) {
           return this.refusals.refuse(auth, 'You can edit custom roles only.');
@@ -265,6 +263,22 @@ export class RolesService {
       if (!rights.permission?.includes('edit')) return false;
     }
     return true;
+  }
+
+  /**
+   * The sent list replaces the rights. A money module that was not sent keeps its
+   * rights, because medwise-web does not send these yet and would remove them.
+   * An empty list removes them.
+   */
+  private merged(current: Rights, sent?: Record<string, unknown>): Rights {
+    if (!sent) return current;
+    const rights = this.read(sent);
+    for (const module of MONEY_MODULES) {
+      if (!(module in sent) && current[module]) {
+        rights[module] = current[module];
+      }
+    }
+    return rights;
   }
 
   private read(input: Record<string, unknown>): Rights {

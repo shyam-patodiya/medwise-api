@@ -1,4 +1,4 @@
--- Development only: one owner, one store, the three default roles and one Owner user (mobile 9800000001) to try sign-in.
+-- Development only: one owner, one store, the three default roles, the Cashier role and one Owner user (mobile 9800000001) to try sign-in.
 -- Run it once, as a superuser, on an empty database.
 BEGIN;
 WITH org AS (
@@ -15,8 +15,9 @@ WITH org AS (
   RETURNING id, org_id
 ), roles AS (
   INSERT INTO role (org_id, name, template, is_system)
-  SELECT org.id, r.name, r.template, true
-  FROM org, (VALUES ('Owner','owner'), ('Store Administrator','admin'), ('Pharmacist','pharmacist')) AS r(name, template)
+  SELECT org.id, r.name, r.template, r.template <> 'custom'
+  FROM org, (VALUES ('Owner','owner'), ('Store Administrator','admin'), ('Pharmacist','pharmacist'), ('Cashier','custom'))
+    AS r(name, template)
   RETURNING id, org_id, template
 ), rights AS (
   -- PRD v1.4 section 7. v=view c=create e=edit d=deactivate a=approve x=export.
@@ -26,7 +27,9 @@ WITH org AS (
   FROM roles JOIN (VALUES
     ('owner','inventory','vcedx'), ('owner','catalogue','vcedx'), ('owner','purchase','vcedx'), ('owner','billing','vcedax'),
     ('owner','compliance','vx'), ('owner','opd','vcedx'), ('owner','report','vx'), ('owner','users','vced'),
-    ('owner','permission','vce'),
+    ('owner','permission','vce'), ('owner','payment','vceda'), ('owner','advance','c'), ('owner','refund','ca'),
+    ('admin','payment','vced'), ('admin','advance','c'), ('pharmacist','payment','v'),
+    ('custom','inventory','v'), ('custom','catalogue','v'), ('custom','billing','vc'), ('custom','payment','vce'),
     ('admin','inventory','vcex'), ('admin','catalogue','v'), ('admin','purchase','vcex'), ('admin','opd','vcex'),
     ('admin','report','vx'), ('admin','users','vced'), ('admin','permission','vce'),
     ('pharmacist','inventory','vc'), ('pharmacist','catalogue','vce'), ('pharmacist','purchase','vc'),

@@ -1,8 +1,8 @@
 # MVP checklist
 
-Every requirement of the Final MVP PRD v1.4, section 8, and where it stands. The PRD governs; this file only tracks progress. It covers this backend; screens belong to the frontend.
+Every requirement of the Final MVP PRD v1.4 (with ORG-06 and BIL-20), section 8, and where it stands. The PRD governs; this file only tracks progress. It covers this backend; screens belong to the frontend.
 
-Last updated: 2026-12-29 (rechecked: build, lint, 20 unit, 27 end-to-end and 94 database checks passed)
+Last updated: 2026-12-30 (rechecked: build, lint, 22 unit, 36 end-to-end and 94 database checks passed)
 
 ## Development done so far
 
@@ -10,17 +10,20 @@ Last updated: 2026-12-29 (rechecked: build, lint, 20 unit, 27 end-to-end and 94 
 
 | Area | Built |
 | --- | --- |
-| Project | NestJS 12, PostgreSQL with row-level security, migrations 0001 to 0003 (43 tables), Swagger at `/api/docs` |
+| Project | NestJS 12, PostgreSQL with row-level security, migrations 0001 to 0005 (43 tables), Swagger at `/api/docs` |
 | Sign-in | Email or mobile code, attempt limits, idle timeout, store choice, PIN switch, counter lock |
-| Roles and permissions | Three default roles, custom roles, delegation limits, change history, safe deactivation |
-| Users | Add, edit, disable, reset PIN, roles for each store |
-| Store | Profile with logo and licence numbers, settings, account switches, label words, add store |
-| Audit | Sign-in, user, role, store, settings and refused actions are logged (no viewer yet) |
+| Roles and permissions | Three default roles and Cashier, 12 permission modules, custom roles, delegation limits, change history, safe deactivation |
+| Users | Add, edit, disable, reset PIN, search, roles for each store |
+| Store | Profile with logo and licence numbers, settings, account switches, label words, add store (also the first one) |
+| Audit | 4 | 2 | 2 | 0 | 0 |
 | Structure | Standard module layout checked by a test (ADR 0013) |
+| Suppliers and doctors | List, add, change, switch off; doctor times for each store |
+| Patients | 11 | 2 | 1 | 7 | 1 |
+| Medicine catalogue | 10 | 8 | 1 | 0 | 1 |
 
 ### Screens (`medwise-web`)
 
-The frontend tracker records every screen as built on sample data. Only these four call this backend, and the Product Owner checked them in the browser on 29 December 2026.
+The frontend tracker records every screen as built on sample data. Only the first four call this backend, and the Product Owner checked them in the browser on 29 December 2026.
 
 | Screen | Connected | Tested in the UI | Left |
 | --- | --- | --- | --- |
@@ -28,10 +31,11 @@ The frontend tracker records every screen as built on sample data. Only these fo
 | Roles and permissions | Yes | Yes, 29 Dec | |
 | Users | Yes | Yes, 29 Dec | |
 | Store profile and settings | Yes | Yes, 29 Dec | Frontend cannot send the logo and other licence numbers yet |
+| Suppliers, doctors, patients, catalogue | No | No | API is ready (`docs/api-master-data.md`); the frontend needs adapters |
 
 ### Not started as APIs
 
-Medicines, suppliers, doctors, patients, inventory, purchase, billing, prescription, reports, OPD appointments, patient portal, Logicwise console and audit log viewer.
+Catalogue import, inventory, purchase, billing, prescription, reports, OPD appointments, patient portal, Logicwise console.
 
 ## How to read it
 
@@ -49,9 +53,9 @@ When a requirement is finished or changed, update its row, the totals and the da
 
 | | Total | ✅ Done | 🟡 Partly | 🗄️ Database only | ⬜ Not started |
 | --- | --: | --: | --: | --: | --: |
-| Tier A | 103 | 21 | 14 | 54 | 14 |
-| Tier B | 31 | 5 | 3 | 16 | 7 |
-| **A and B** | 134 | 26 | 17 | 70 | 21 |
+| Tier A | 104 | 32 | 16 | 41 | 15 |
+| Tier B | 32 | 10 | 2 | 12 | 8 |
+| **A and B** | 136 | 42 | 18 | 53 | 23 |
 
 ## By module (tier A and B)
 
@@ -62,15 +66,15 @@ When a requirement is finished or changed, update its row, the totals and the da
 | Permission matrix | 9 | 7 | 2 | 0 | 0 |
 | Audit | 4 | 1 | 3 | 0 | 0 |
 | Customer console | 5 | 0 | 2 | 1 | 2 |
-| Organisation and store | 5 | 4 | 1 | 0 | 0 |
+| Organisation and store | 6 | 4 | 1 | 0 | 1 |
 | User management | 6 | 6 | 0 | 0 | 0 |
 | Medicine catalogue | 10 | 0 | 0 | 9 | 1 |
-| Suppliers | 2 | 0 | 0 | 2 | 0 |
-| Doctors and OPD appointments | 5 | 0 | 0 | 5 | 0 |
+| Suppliers | 2 | 2 | 0 | 0 | 0 |
+| Doctors and OPD appointments | 5 | 3 | 0 | 2 | 0 |
 | Patients | 11 | 0 | 0 | 10 | 1 |
 | Inventory | 14 | 0 | 0 | 13 | 1 |
 | Purchase | 5 | 0 | 0 | 4 | 1 |
-| Billing | 15 | 0 | 2 | 11 | 2 |
+| Billing | 16 | 0 | 2 | 11 | 3 |
 | Prescription and compliance | 8 | 0 | 0 | 8 | 0 |
 | Reports | 11 | 0 | 0 | 6 | 5 |
 | Non-functional | 10 | 0 | 2 | 0 | 8 |
@@ -79,7 +83,7 @@ When a requirement is finished or changed, update its row, the totals and the da
 
 Follows PRD section 21 (module dependencies).
 
-1. Catalogue, suppliers, doctors, customers (APIs on the existing tables).
+1. Frontend adapters for suppliers, doctors, patients and catalogue; then catalogue import.
 2. Inventory (stock ledger) and purchase entry.
 3. GST calculation and bill lifecycle, then billing.
 4. Prescription and compliance.
@@ -120,7 +124,7 @@ Follows PRD section 21 (module dependencies).
 
 | ID | Requirement | Tier | Status | What is there or left |
 | --- | --- | :-: | --- | --- |
-| RBA-01 | Modules by actions | A | ✅ Done | 9 modules by 6 actions per role |
+| RBA-01 | Modules by actions | A | ✅ Done | 12 modules by 6 actions, with the money modules of DEC-45 to DEC-48 |
 | RBA-02 | Default role templates | A | 🟡 Partly | Default values of PRD v1.4 (Owner approves on Billing) are in code, dev seed and migration 0003. Left: create them when an Owner account is created |
 | RBA-03 | Create and update custom roles | A | ✅ Done | Copy, create and update roles |
 | RBA-04 | Delegation limits | A | ✅ Done | Delegation limits, including shared roles (ADR 0009); refusals logged |
@@ -137,7 +141,7 @@ Follows PRD section 21 (module dependencies).
 | --- | --- | :-: | --- | --- |
 | AUD-01 | Append-only audit log | A | 🟡 Partly | Sign-in, user, role, store, settings, blocked. Left: price, GST, schedule, stock, bill and approval events |
 | AUD-02 | Blocked attempts logged | A | 🟡 Partly | Permission and delegation refusals. Left: Schedule X and age refusals |
-| AUD-03 | Audit viewer and export | B | 🟡 Partly | Role history only. Left: filtered viewer and export for the whole log |
+| AUD-03 | Audit viewer and export | B | ✅ Done | Filtered list and CSV export for the Owner. The frontend does not call it yet; Logicwise view comes with the console |
 | AUD-04 | Audit retention | A | ✅ Done | Log cannot be changed and nothing removes it |
 | AUD-05 | Audit roll-ups | D | ⏸ Later |  |
 
@@ -164,6 +168,7 @@ Follows PRD section 21 (module dependencies).
 | ORG-03 | Store attributes | B | ✅ Done | State, city, opening date, store code |
 | ORG-04 | Store switcher | A | ✅ Done | Store choice API; showing the active store is a screen task |
 | ORG-05 | Structured store ID | B | ✅ Done | Codes like MH-PUN-R-001. Official city code list still to come (DEC-26) |
+| ORG-06 | Legal entity and store tax profile | A | ⬜ Not started | Needs new tables. Billing depends on it |
 
 ### User management
 
@@ -181,35 +186,35 @@ Follows PRD section 21 (module dependencies).
 
 | ID | Requirement | Tier | Status | What is there or left |
 | --- | --- | :-: | --- | --- |
-| CAT-01 | Medicine record | A | 🗄️ Database only |  |
-| CAT-02 | Owner-level catalogue | A | 🗄️ Database only |  |
-| CAT-03 | Search | A | 🗄️ Database only | Search function exists. Left: API and speed check |
-| CAT-04 | Barcode lookup | A | 🗄️ Database only |  |
+| CAT-01 | Medicine record | A | ✅ Done | Catalogue API with age limits and MRP |
+| CAT-02 | Owner-level catalogue | A | ✅ Done | One catalogue for all stores of the owner |
+| CAT-03 | Search | A | 🟡 Partly | Search by brand and generic with spelling mistakes. Left: speed check on a large catalogue |
+| CAT-04 | Barcode lookup | A | ✅ Done | A barcode in the search finds its item; one barcode for each item |
 | CAT-05 | Import | A | ⬜ Not started | CSV or Excel import |
-| CAT-06 | Edit control | A | 🗄️ Database only | Permission module exists |
-| CAT-07 | Deactivate | A | 🗄️ Database only |  |
+| CAT-06 | Edit control | A | ✅ Done | Permission check; schedule, GST and MRP changes are logged |
+| CAT-07 | Deactivate | A | ✅ Done | Switched off, never deleted |
 | CAT-08 | Store-level price override | C | ⏸ Later |  |
-| CAT-09 | Item type | B | 🗄️ Database only |  |
-| CAT-10 | Lab tests as items | B | 🗄️ Database only |  |
-| CAT-11 | Doctor time as an item | B | 🗄️ Database only |  |
+| CAT-09 | Item type | B | ✅ Done | Medicine, other product, lab test, consultation |
+| CAT-10 | Lab tests as items | B | ✅ Done | Lab tests in the catalogue. Billing them comes with billing |
+| CAT-11 | Doctor time as an item | B | ✅ Done | Consultation linked to its doctor |
 | CAT-12 | Manufacturer master, supplier portal and AI substitute suggestion | D | ⏸ Later |  |
 
 ### Suppliers
 
 | ID | Requirement | Tier | Status | What is there or left |
 | --- | --- | :-: | --- | --- |
-| SUP-01 | Supplier master | A | 🗄️ Database only |  |
-| SUP-02 | Edit and deactivate supplier | A | 🗄️ Database only |  |
+| SUP-01 | Supplier master | A | ✅ Done | Supplier API |
+| SUP-02 | Edit and deactivate supplier | A | ✅ Done | Edit and deactivate |
 | SUP-03 | Rate contracts and credit terms | D | ⏸ Later |  |
 
 ### Doctors and OPD appointments
 
 | ID | Requirement | Tier | Status | What is there or left |
 | --- | --- | :-: | --- | --- |
-| DOC-01 | Doctor master | A | 🗄️ Database only |  |
-| DOC-02 | Shared doctor master | A | 🗄️ Database only |  |
+| DOC-01 | Doctor master | A | ✅ Done | Doctor API |
+| DOC-02 | Shared doctor master | A | ✅ Done | One doctor master for all stores of the owner |
 | DOC-03 | Doctor add approval and commission | C | ⏸ Later |  |
-| OPD-01 | Doctor schedule | B | 🗄️ Database only |  |
+| OPD-01 | Doctor schedule | B | ✅ Done | Days and slots for each store. The check against booked visits comes with booking |
 | OPD-02 | Appointment booking | B | 🗄️ Database only |  |
 | OPD-03 | OPD bill and day list | B | 🗄️ Database only |  |
 
@@ -217,9 +222,9 @@ Follows PRD section 21 (module dependencies).
 
 | ID | Requirement | Tier | Status | What is there or left |
 | --- | --- | :-: | --- | --- |
-| CUS-01 | Patient register | A | 🗄️ Database only |  |
-| CUS-02 | Consent record | A | 🗄️ Database only |  |
-| CUS-03 | Edit patient | A | 🗄️ Database only |  |
+| CUS-01 | Patient register | A | 🟡 Partly | Register, search and edit. Left: speed check on many patients |
+| CUS-02 | Consent record | A | ✅ Done | Consent with date and person; details are refused without it |
+| CUS-03 | Edit patient | A | ✅ Done | Name, address, age or date of birth |
 | CUS-04 | Walk-in patient | A | 🗄️ Database only |  |
 | CUS-05 | Merge and removal on request | C | ⏸ Later |  |
 | CUS-06 | Portal sign-up and sign-in | B | 🗄️ Database only | Patient portal |
@@ -289,6 +294,7 @@ Follows PRD section 21 (module dependencies).
 | BIL-16 | UPI QR on bill | D | ⏸ Later |  |
 | BIL-17 | Delivery and pickup | D | ⏸ Later |  |
 | BIL-18 | Return and cancellation policy switch | B | 🟡 Partly | Account switch API. Left: enforce it in returns and cancel |
+| BIL-20 | Store credit | B | ⬜ Not started | Needs new tables, with billing |
 | BIL-19 | Logo and footer on the bill | B | ⬜ Not started | Logo and footer on the bill |
 
 ### Prescription and compliance

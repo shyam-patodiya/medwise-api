@@ -11,6 +11,8 @@ Backend for the Pharmacy Operations platform. NestJS 12, Node.js 24, PostgreSQL 
    `psql -U postgres -d pharmacy -v ON_ERROR_STOP=1 -f database/migrations/0001_schema.sql`
    `psql -U postgres -d pharmacy -v ON_ERROR_STOP=1 -f database/migrations/0002_doctor_schedule_prescription_email.sql`
    `psql -U postgres -d pharmacy -v ON_ERROR_STOP=1 -f database/migrations/0003_counter_lock_licences_return_approval.sql`
+   `psql -U postgres -d pharmacy -v ON_ERROR_STOP=1 -f database/migrations/0004_master_data_fields.sql`
+   `psql -U postgres -d pharmacy -v ON_ERROR_STOP=1 -f database/migrations/0005_money_permission_modules.sql`
 4. Create the login the API uses. psql asks for its new password:
    `psql -U postgres -d pharmacy -c "CREATE ROLE api_login LOGIN IN ROLE pharmacy_app" -c "\password api_login"`
 5. Create the login for sign-in in the same way:
@@ -49,6 +51,8 @@ createdb -U postgres pharmacy_test
 psql -U postgres -d pharmacy_test -q -v ON_ERROR_STOP=1 -f database/migrations/0001_schema.sql
 psql -U postgres -d pharmacy_test -q -v ON_ERROR_STOP=1 -f database/migrations/0002_doctor_schedule_prescription_email.sql
 psql -U postgres -d pharmacy_test -q -v ON_ERROR_STOP=1 -f database/migrations/0003_counter_lock_licences_return_approval.sql
+psql -U postgres -d pharmacy_test -q -v ON_ERROR_STOP=1 -f database/migrations/0004_master_data_fields.sql
+psql -U postgres -d pharmacy_test -q -v ON_ERROR_STOP=1 -f database/migrations/0005_money_permission_modules.sql
 psql -U postgres -d pharmacy_test -f database/test.sql
 dropdb -U postgres pharmacy_test
 ```

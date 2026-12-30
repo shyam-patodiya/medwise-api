@@ -55,6 +55,14 @@ export class StoreAccessService {
     return (rows[0]?.length as number | undefined) ?? 4;
   }
 
+  /** Items that follow the owner use this switch. */
+  async looseSaleDefault(client: ClientBase): Promise<boolean> {
+    const { rows } = await client.query(
+      'SELECT loose_sale_default AS loose FROM organisation',
+    );
+    return rows[0]?.loose === true;
+  }
+
   async labels(client: ClientBase): Promise<Record<string, string>> {
     const { rows } = await client.query('SELECT labels FROM organisation');
     return (rows[0]?.labels as Record<string, string> | undefined) ?? {};

@@ -15,4 +15,13 @@ export interface RequiredPermission {
 export const RequirePermission = (
   module: PermissionModule,
   action: PermissionAction,
-) => SetMetadata(PERMISSION, { module, action });
+) => SetMetadata(PERMISSION, [{ module, action }]);
+
+/** The route needs one of these rights, e.g. ['opd', 'view'], ['billing', 'create']. */
+export const RequireAnyPermission = (
+  ...rights: [PermissionModule, PermissionAction][]
+) =>
+  SetMetadata(
+    PERMISSION,
+    rights.map(([module, action]) => ({ module, action })),
+  );

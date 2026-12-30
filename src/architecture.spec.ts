@@ -9,12 +9,18 @@ const ROOT = 'src/modules';
 const OWNER: Record<string, string> = {
   app_user: 'user',
   audit_log: 'audit',
+  customer: 'customer',
+  doctor: 'doctor',
+  doctor_schedule: 'doctor',
+  medicine: 'medicine',
+  medicine_barcode: 'medicine',
   organisation: 'store',
   otp_code: 'auth',
   role: 'role',
   role_permission: 'role',
   store: 'store',
   store_setting: 'store',
+  supplier: 'supplier',
   user_session: 'auth',
   user_store_role: 'role',
 };

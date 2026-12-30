@@ -124,7 +124,12 @@ export class SignInService {
     const stores = (await this.sessions.load(user, null)).context.stores;
     const storeId = stores.length === 1 ? stores[0].id : null;
     const loaded = await this.sessions.load(user, storeId);
-    if (user.orgId && (loaded.suspended || stores.length === 0)) {
+    if (
+      user.orgId &&
+      (loaded.suspended ||
+        // An Owner with no store signs in to add the first one.
+        (stores.length === 0 && !loaded.context.isOwner))
+    ) {
       await this.log(user, 'Sign-in refused: no active store', ipAddress);
       throw new ApiException(
         403,

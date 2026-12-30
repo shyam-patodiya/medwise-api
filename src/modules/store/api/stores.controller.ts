@@ -12,6 +12,7 @@ import {
   ApiUnauthorizedResponse,
   ApiUnprocessableEntityResponse,
 } from '@nestjs/swagger';
+import { BeforeAnyStore } from '../../auth/api/before-any-store.decorator.js';
 import type { AuthContext } from '../../auth/application/auth-context.js';
 import { CurrentAuth } from '../../auth/api/current-auth.decorator.js';
 import { OwnerOnly } from '../../auth/api/owner-only.decorator.js';
@@ -39,6 +40,7 @@ export class StoresController {
   @ApiCreatedResponse({ type: StoreItemDto })
   @ApiBadRequestResponse({ description: 'The request is not valid' })
   @ApiUnprocessableEntityResponse({ description: 'A business rule refuses it' })
+  @BeforeAnyStore()
   @Post('stores')
   create(@CurrentAuth() auth: AuthContext, @Body() dto: CreateStoreDto) {
     return this.stores.create(auth, dto);
