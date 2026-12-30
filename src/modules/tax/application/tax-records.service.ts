@@ -113,6 +113,44 @@ export class TaxRecordsService {
     return rows[0] as Profile | undefined;
   }
 
+  /** Changes of the legal name, newest first. Limited by row-level security to the accounts the caller may see. */
+  async nameChanges(
+    client: ClientBase,
+    where: { id?: string; waiting?: boolean },
+  ) {
+    const { rows } = await client.query(
+      `SELECT id, org_id AS "accountId", legal_entity_id AS "legalEntityId", from_name AS "from", to_name AS "to",
+         effective_from AS "effectiveFrom", evidence, note, coalesce(used_from::text, '') AS "usedFrom",
+         json_build_object('at', submitted_at, 'byName', submitted_by_name) AS submitted,
+         CASE WHEN check_ok IS NOT NULL THEN json_build_object('at', checked_at, 'byName', checked_by_name,
+              'ok', check_ok, 'note', check_note, 'verification', verification) END AS check,
+         CASE WHEN withdrawn_at IS NOT NULL THEN json_build_object('at', withdrawn_at, 'byName', withdrawn_by_name) END AS withdrawn,
+         CASE WHEN withdrawn_at IS NOT NULL THEN 'withdrawn' WHEN check_ok IS NULL THEN 'waiting'
+              WHEN check_ok THEN 'done' ELSE 'returned' END AS state
+       FROM legal_name_change
+       WHERE ($1::uuid IS NULL OR id = $1) AND (NOT $2 OR (check_ok IS NULL AND withdrawn_at IS NULL))
+       ORDER BY submitted_at DESC, id DESC`,
+      [where.id ?? null, !!where.waiting],
+    );
+    return rows as {
+      id: string;
+      accountId: string;
+      legalEntityId: string;
+      from: string;
+      to: string;
+      effectiveFrom: string;
+      evidence: object;
+      note: string;
+      usedFrom: string;
+      submitted: Step;
+      check:
+        | (Step & { ok: boolean; note: string; verification: object | null })
+        | null;
+      withdrawn: Step | null;
+      state: string;
+    }[];
+  }
+
   /** The SELECT of a profile list, for the console. */
   readonly select = PROFILE;
 

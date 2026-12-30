@@ -5,6 +5,8 @@ export class SessionUserDto {
   name!: string;
   mobile!: string;
   isPlatform!: boolean;
+  /** Sent as true when a pharmacist must set a PIN first (POST /auth/pin). Left out otherwise. */
+  mustSetPin?: boolean;
 }
 
 export class SessionStoreDto {

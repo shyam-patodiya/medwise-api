@@ -16,6 +16,10 @@ Date: 2026-12-30. Source of rules: Final MVP PRD v1.4 (a working candidate, not 
 | 8 | OPD cancel uses the Edit right in the contract; the permission matrix has Cancel | Decide before OPD |
 | 9 | A repeated request key with other content must be refused; the screen's sample service does so for dues, refunds and store credit only | To build into billing and money calls |
 
+## Decided
+
+- 2026-12-30: one patient for each phone number in an account, as the server does now. The sample service of the screen allows another name on the same number and has to follow.
+
 ## Not to be built as listed
 
 `AuditService.record` (the server writes the log), `DuesService.check`, `CatalogueImportService.items` and `saveItem` (same as the catalogue calls), `AuthService.discard` (browser only). Chargebacks rest on DEC-49 alone, with no requirement ID.
@@ -41,7 +45,7 @@ PLT-04 (consent for Logicwise access), NFR-11 (access and erasure), REP-05, REP-
 
 | # | Module | Requirements | Depends on | State |
 | --- | --- | --- | --- | --- |
-| 1 | Legal entity and tax status | ORG-06, BR-36 | Stores | Status and check built. Legal name change (BR-38) not built |
+| 1 | Legal entity and tax status | ORG-06, BR-36 | Stores | Status, check and legal name change built. The copy on bills comes with billing |
 | 2 | Inventory and stock | INV-01 to INV-15 | Medicines | Next |
 | 3 | Purchases | PUR-01 to PUR-05 | 1, 2 | |
 | 4 | Billing and compliance | BIL, RXC | 1, 2 | |

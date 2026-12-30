@@ -25,6 +25,7 @@ const OWNER: Record<string, string> = {
   gst_registration: 'tax',
   legal_entity: 'tax',
   legal_entity_name: 'tax',
+  legal_name_change: 'tax',
   store_tax_profile: 'tax',
   user_session: 'auth',
   user_store_role: 'role',

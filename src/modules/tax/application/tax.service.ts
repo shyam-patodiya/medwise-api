@@ -54,7 +54,15 @@ export class TaxService {
             .filter((u) => u.id === r.id)
             .map((u) => nameOf(u.storeId as string)),
         })),
-        names: [],
+        names: entity
+          ? (await this.records.nameChanges(client, {}))
+              .filter((c) => c.legalEntityId === entity.id)
+              .map(({ accountId: _accountId, ...change }) => ({
+                ...change,
+                accountName: auth.organisationName,
+                gstins: registrations.map((r) => r.gstin),
+              }))
+          : [],
         posting: await this.records.posting(client, storeId),
         stateCode: await this.stores.stateCode(client, storeId),
         profiles: views,

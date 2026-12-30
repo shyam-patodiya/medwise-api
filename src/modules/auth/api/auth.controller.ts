@@ -43,7 +43,6 @@ import {
 } from './dto/session-response.dto.js';
 
 @ApiTags('auth')
-@ApiBearerAuth()
 @UseGuards(ThrottlerGuard)
 @Controller('auth')
 export class AuthController {
@@ -83,6 +82,7 @@ export class AuthController {
   })
   @ApiOkResponse({ type: SessionResponseDto })
   @ApiUnauthorizedResponse({ description: 'Sign in required' })
+  @ApiBearerAuth()
   @AllowWhenLocked()
   @Get('me')
   me(@CurrentAuth() auth: AuthContext) {
@@ -92,6 +92,7 @@ export class AuthController {
   @ApiOperation({ summary: 'End the session' })
   @ApiNoContentResponse()
   @ApiUnauthorizedResponse({ description: 'Sign in required' })
+  @ApiBearerAuth()
   @AllowWhenLocked()
   @Post('signout')
   @HttpCode(204)
@@ -104,6 +105,7 @@ export class AuthController {
   @ApiBadRequestResponse({ description: 'The request is not valid' })
   @ApiUnauthorizedResponse({ description: 'Sign in required' })
   @ApiForbiddenResponse({ description: 'Not allowed' })
+  @ApiBearerAuth()
   @Put('store')
   chooseStore(
     @CurrentAuth() auth: AuthContext,
@@ -120,6 +122,7 @@ export class AuthController {
   @ApiConflictResponse({
     description: 'Already used, or changed by someone else',
   })
+  @ApiBearerAuth()
   @AllowWhenLocked()
   @Post('session/lock')
   @HttpCode(204)
@@ -131,6 +134,11 @@ export class AuthController {
     return this.sessions.lock(auth, dto.storeId, request.ip);
   }
 
+  @ApiBearerAuth()
+  @ApiOkResponse({ type: SessionResponseDto })
+  @ApiBadRequestResponse({ description: 'The request is not valid' })
+  @ApiForbiddenResponse({ description: 'Not allowed' })
+  @ApiConflictResponse({ description: 'The PIN is already set' })
   @Post('pin')
   @HttpCode(200)
   @ApiOperation({ summary: 'Set my own PIN, after a sign-in with a code' })
@@ -146,6 +154,7 @@ export class AuthController {
   @ApiOkResponse({ type: [CounterUserDto] })
   @ApiUnauthorizedResponse({ description: 'Sign in required' })
   @ApiForbiddenResponse({ description: 'Not allowed' })
+  @ApiBearerAuth()
   @AllowWhenLocked()
   @Get('counter-users')
   counterUsers(@CurrentAuth() auth: AuthContext) {
@@ -159,6 +168,7 @@ export class AuthController {
   @ApiForbiddenResponse({ description: 'Not allowed' })
   @ApiUnprocessableEntityResponse({ description: 'A business rule refuses it' })
   @ApiTooManyRequestsResponse({ description: 'Too many tries' })
+  @ApiBearerAuth()
   @AllowWhenLocked()
   @Post('switch')
   @HttpCode(200)

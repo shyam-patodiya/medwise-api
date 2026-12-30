@@ -98,15 +98,13 @@ export class UsersController {
     return this.users.setPin(auth, id, dto.pin);
   }
 
-  @ApiOperation({ summary: 'Enable or disable a user' })
-  @ApiOkResponse({ type: UserItemDto })
-  @ApiBadRequestResponse({ description: 'The request is not valid' })
+  @ApiOperation({ summary: 'Clear the PIN of a pharmacist' })
+  @ApiNoContentResponse()
   @ApiNotFoundResponse({ description: 'No such record' })
-  @ApiUnprocessableEntityResponse({ description: 'A business rule refuses it' })
+  @ApiConflictResponse({ description: 'This person is not a pharmacist' })
+  @OwnerOnly()
   @Post(':id/pin/reset')
   @HttpCode(204)
-  @OwnerOnly()
-  @ApiOperation({ summary: 'Clear the PIN of a pharmacist' })
   resetPin(
     @CurrentAuth() auth: AuthContext,
     @Param('id', ParseUUIDPipe) id: string,
@@ -114,6 +112,11 @@ export class UsersController {
     return this.users.resetPin(auth, id);
   }
 
+  @ApiOperation({ summary: 'Enable or disable a user' })
+  @ApiOkResponse({ type: UserItemDto })
+  @ApiBadRequestResponse({ description: 'The request is not valid' })
+  @ApiNotFoundResponse({ description: 'No such record' })
+  @ApiUnprocessableEntityResponse({ description: 'A business rule refuses it' })
   @RequirePermission('users', 'deactivate')
   @Post(':id/status')
   @HttpCode(200)

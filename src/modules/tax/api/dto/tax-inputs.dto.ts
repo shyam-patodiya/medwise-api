@@ -109,6 +109,30 @@ export class SubmitTaxStatusDto {
   note!: string;
 }
 
+export class RequestNameDto {
+  @Trim()
+  @MinLength(3, { message: 'Enter the new legal name.' })
+  @MaxLength(200)
+  legalName!: string;
+
+  @Matches(DAY, day)
+  effectiveFrom!: string;
+
+  @IsObject()
+  @ValidateNested()
+  @Type(() => TaxEvidenceDto)
+  evidence!: TaxEvidenceDto;
+
+  /** The PAN did not change. */
+  @IsBoolean()
+  samePan!: boolean;
+
+  @Trim()
+  @IsString()
+  @MaxLength(300)
+  note!: string;
+}
+
 export class GstVerificationDto {
   @IsIn(['portal', 'other'])
   source!: 'portal' | 'other';

@@ -6,6 +6,13 @@ export class UserAssignmentDto {
   template!: string;
 }
 
+export class LicenceChangeDto {
+  at!: string;
+  byName!: string;
+  from!: string;
+  to!: string;
+}
+
 export class UserItemDto {
   id!: string;
   name!: string;
@@ -16,6 +23,12 @@ export class UserItemDto {
   hasPin!: boolean;
   lastSignInAt!: Date | null;
   rowVersion!: number;
+  /** Approves prescriptions in at least one store. */
+  approves!: boolean;
+  /** An approver who has not set their own PIN. */
+  pinWaiting!: boolean;
+  /** Oldest first. */
+  licenceHistory!: LicenceChangeDto[];
   assignments!: UserAssignmentDto[];
 }
 

@@ -2,7 +2,7 @@
 
 Every requirement of the Final MVP PRD v1.4 (with ORG-06 and BIL-20), section 8, and where it stands. The PRD governs; this file only tracks progress. It covers this backend; screens belong to the frontend.
 
-Last updated: 2026-12-30 (rechecked: build, lint, 22 unit, 41 end-to-end and 94 database checks passed)
+Last updated: 2026-12-30 (rechecked: build, lint, 23 unit, 44 end-to-end and 94 database checks passed)
 
 ## Development done so far
 
@@ -10,7 +10,7 @@ Last updated: 2026-12-30 (rechecked: build, lint, 22 unit, 41 end-to-end and 94 
 
 | Area | Built |
 | --- | --- |
-| Project | NestJS 12, PostgreSQL with row-level security, migrations 0001 to 0007 (48 tables), Swagger at `/api/docs` |
+| Project | NestJS 12, PostgreSQL with row-level security, migrations 0001 to 0008 (49 tables), Swagger at `/api/docs` |
 | Sign-in | Email or mobile code, attempt limits, idle timeout, store choice, PIN switch, counter lock |
 | Roles and permissions | Three default roles and Cashier, 12 permission modules, custom roles, delegation limits, change history, safe deactivation |
 | Users | Add, edit, disable, reset PIN, search, roles for each store |
@@ -168,7 +168,7 @@ Follows PRD section 21 (module dependencies).
 | ORG-03 | Store attributes | B | ✅ Done | State, city, opening date, store code |
 | ORG-04 | Store switcher | A | ✅ Done | Store choice API; showing the active store is a screen task |
 | ORG-05 | Structured store ID | B | ✅ Done | Codes like MH-PUN-R-001. Official city code list still to come (DEC-26) |
-| ORG-06 | Legal entity and store tax profile | A | 🟡 Partly | Legal entity, GST registrations, status check and posting state. Legal name change and the copy on bills not built. The frontend does not call it yet |
+| ORG-06 | Legal entity and store tax profile | A | 🟡 Partly | Legal entity, GST registrations, status check, posting state and legal name change. The copy on bills comes with billing. The frontend does not call it yet |
 
 ### User management
 

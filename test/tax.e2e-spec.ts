@@ -236,4 +236,62 @@ describe.skipIf(!adminUrl)('legal entity and tax status (e2e)', () => {
     await call('put', 'store/settings', staff, {}).expect(403);
     await call('put', 'account/settings', staff, {}).expect(403);
   });
+  it('uses a new legal name only after the check, and never for the past', async () => {
+    const entity = (await call('get', 'tax/overview', owner).expect(200)).body
+      .entity;
+    const change = {
+      legalName: 'Demo Health Pvt Ltd',
+      effectiveFrom: '2025-01-01',
+      evidence: certificate,
+      samePan: true,
+      note: '',
+    };
+    const other = await call('post', `tax/entity/${entity.id}/names`, owner, {
+      ...change,
+      samePan: false,
+    }).expect(422);
+    expect(other.body.field).toBe('samePan');
+    const sent = (
+      await call('post', `tax/entity/${entity.id}/names`, owner, change).expect(
+        201,
+      )
+    ).body;
+    expect(sent).toMatchObject({
+      state: 'waiting',
+      from: 'Demo Pharmacy Pvt Ltd',
+      gstins: [GSTIN],
+    });
+    await call('post', `tax/entity/${entity.id}/names`, owner, change).expect(
+      409,
+    );
+    expect(
+      (await call('get', 'console/name-checks', logicwise).expect(200)).body,
+    ).toHaveLength(1);
+
+    const answer = (name: string) => ({
+      ok: true,
+      complete: true,
+      note: '',
+      verification: { ...found, legalName: name },
+    });
+    await call(
+      'post',
+      `console/name-checks/${sent.id}/decision`,
+      logicwise,
+      answer('Someone Else'),
+    ).expect(422);
+    const done = (
+      await call(
+        'post',
+        `console/name-checks/${sent.id}/decision`,
+        logicwise,
+        answer(change.legalName),
+      ).expect(200)
+    ).body;
+    expect(done.state).toBe('done');
+    expect(done.usedFrom > change.effectiveFrom).toBe(true);
+    const after = (await call('get', 'tax/overview', owner).expect(200)).body;
+    expect(after.entity.legalName).toBe(change.legalName);
+    expect(after.entity.names).toHaveLength(2);
+  });
 });

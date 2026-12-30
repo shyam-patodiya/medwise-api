@@ -58,6 +58,14 @@ export class StoreAccessService {
     );
   }
 
+  async accountNames(client: ClientBase, orgIds: string[]) {
+    const { rows } = await client.query(
+      'SELECT id, name FROM organisation WHERE id = ANY ($1::uuid[])',
+      [orgIds],
+    );
+    return new Map(rows.map((row) => [row.id as string, row.name as string]));
+  }
+
   /** store_setting is limited by store, so the store must be in the transaction context. */
   async idleMinutes(client: ClientBase, storeId: string): Promise<number> {
     const { rows } = await client.query(
