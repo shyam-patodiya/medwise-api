@@ -13,7 +13,7 @@
 | `POST /users` | users create | No `pin`. `email` required. Made by an Owner: `invited`. Otherwise `pending_approval` |
 | `POST /users/{id}/invitation/approve` | Owner | `{ invitationId, howChecked }`. 409 when the invitation changed: reload and check again |
 | `PUT /users/{id}/invitation` | Inviter or Owner, only while `neverUsed` | As `PUT /users/{id}`, with `mobile` and `email` allowed. Sends `rowVersion` |
-| `POST /users/{id}/invitation` | users create | Opens it again for 7 days; earlier codes stop |
+| `POST /users/{id}/invitation` | users create | Sends it again; earlier codes stop. The end stays the same while it is open, and one that waits for the Owner answers 409. After the end it is a new invitation for 7 days, which waits for the Owner unless the Owner renews an approved one (ADR 0020) |
 | `DELETE /users/{id}/invitation` | users create | Cancels and releases the contacts |
 | `POST /auth/invitation/start` | The person, no session | `{ type, value }`. Same reply when nothing is open or approval is missing |
 | `POST /auth/invitation/verify` | The person, no session | `{ type, value, code, pin }`, then sign in as usual |

@@ -13,7 +13,7 @@ An administrator could invite a person who does not exist, and a cancelled or mi
 - Only the approve call approves. Switching on a cancelled invitation makes it wait for approval again.
 - The inviter or an Owner corrects the contacts of an invitation that was never used. After that only the person changes them.
 - `contact_reservation` holds each contact for one account or open invitation. A database trigger keeps it, so every write reserves and releases in the same transaction. Cancellation releases at once; an expired invitation holds nothing.
-- The same contact: `+word` is ignored, and dots are ignored for Gmail only.
+- The same contact: `+word` is ignored, and dots are ignored for Gmail only. (`+word` changed by ADR 0020.)
 
 ## Consequences
 

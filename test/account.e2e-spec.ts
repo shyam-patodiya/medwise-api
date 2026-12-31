@@ -474,8 +474,8 @@ describe.skipIf(!adminUrl)('account security (e2e)', () => {
     const made = (await call('post', 'users', owner, first).expect(201)).body;
     const code = await asked(first.email);
 
-    // One holder for each contact, also for another spelling of a Gmail address.
-    for (const email of ['l.a.ta+work@gmail.com', 'ravi.lost@example.test']) {
+    // One holder for each contact, also for a Gmail address with other dots.
+    for (const email of ['l.a.ta@gmail.com', 'ravi.lost@example.test']) {
       const taken = await call('post', 'users', owner, {
         ...person('Other', '9800000023', email),
       }).expect(409);
@@ -537,6 +537,95 @@ describe.skipIf(!adminUrl)('account security (e2e)', () => {
       `SELECT old_value::text || new_value::text AS v FROM audit_log`,
     );
     expect(JSON.stringify(log)).not.toContain('lata.right@example.test');
+  });
+
+  // Decided for the test phase (ADR 0020): one mailbox can serve several test accounts.
+  it('takes +word as an address of its own, at every provider', async () => {
+    const pairs = [
+      ['mira@gmail.com', 'mira+one@gmail.com', 'm.ira+one@gmail.com'],
+      ['mira@example.test', 'mira+one@example.test', 'Mira+One@example.test'],
+    ];
+    let mobile = 9800000040;
+    const add = (email: string) =>
+      call('post', 'users', owner, person('Mira', String(mobile++), email));
+    for (const [plain, tagged, same] of pairs) {
+      await add(plain).expect(201);
+      await add(tagged).expect(201);
+      expect((await add(same).expect(409)).body.field).toBe('email');
+      // The code goes to the address as it was typed, and opens only that account.
+      await accept(tagged, await asked(tagged)).expect(204);
+    }
+    const [{ n }] = await sql(
+      `SELECT count(*)::int AS n FROM app_user WHERE name = 'Mira' AND status = 'active'`,
+    );
+    expect(n).toBe(2);
+  });
+
+  // Decided 31 December 2026 (ADR 0020).
+  it('sending an invitation again does not make it longer', async () => {
+    const admin = await signIn({ mobile: ADMIN });
+    await call('put', 'auth/store', admin, { storeId }).expect(200);
+    const again = (token: string, id: string) =>
+      call('post', `users/${id}/invitation`, token);
+    const until = async (id: string) =>
+      (
+        await sql('SELECT invited_until AS u FROM app_user WHERE id = $1', [id])
+      )[0].u as Date;
+    const shift = (id: string, by: string) =>
+      sql(
+        'UPDATE app_user SET invited_until = now() + $2::interval WHERE id = $1',
+        [id, by],
+      );
+    const days = async (id: string) =>
+      ((await until(id)).getTime() - Date.now()) / 86_400_000;
+
+    // By the Owner, while it is open: the same end, and an earlier code stops.
+    const open = person('Tara', '9800000051', 'tara@example.test');
+    const tara = (await call('post', 'users', owner, open).expect(201)).body;
+    await shift(tara.id, '2 days');
+    const end = await until(tara.id);
+    const code = await asked(open.email);
+    const sent = (await again(owner, tara.id).expect(200)).body;
+    expect(sent.status).toBe('invited');
+    expect(sent.invitationId).not.toBe(tara.invitationId);
+    expect(await until(tara.id)).toEqual(end);
+    await accept(open.email, code).expect(422);
+    // After the end the Owner gives it a new period, and it works.
+    await shift(tara.id, '-1 minute');
+    expect((await again(owner, tara.id).expect(200)).body.status).toBe(
+      'invited',
+    );
+    expect(await days(tara.id)).toBeGreaterThan(6.9);
+    await accept(open.email, await asked(open.email)).expect(204);
+
+    // One that waits for the Owner: not sent again, and the version stays.
+    const waits = person('Uma', '9800000052', 'uma@example.test');
+    const uma = (await call('post', 'users', admin, waits).expect(201)).body;
+    await shift(uma.id, '2 days');
+    const before = await until(uma.id);
+    await again(admin, uma.id).expect(409);
+    await again(owner, uma.id).expect(409);
+    expect(await until(uma.id)).toEqual(before);
+    expect((await listed(uma.id)).invitationId).toBe(uma.invitationId);
+    // After the end it is a new invitation that waits again, whoever sends it.
+    for (const token of [admin, owner]) {
+      await shift(uma.id, '-1 minute');
+      expect((await again(token, uma.id).expect(200)).body).toMatchObject({
+        status: 'pending_approval',
+        approvedByName: null,
+      });
+    }
+    // An approval that ran out is not renewed by an administrator.
+    await call('post', `users/${uma.id}/invitation/approve`, owner, {
+      invitationId: (await listed(uma.id)).invitationId,
+      howChecked: 'Met in the store',
+    }).expect(200);
+    await shift(uma.id, '-1 minute');
+    expect((await again(admin, uma.id).expect(200)).body).toMatchObject({
+      status: 'pending_approval',
+      approvedByName: null,
+    });
+    expect(await asked(waits.email)).toBeUndefined();
   });
 
   it('gives a contact to only one of two invitations made together', async () => {

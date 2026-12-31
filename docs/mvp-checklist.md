@@ -10,7 +10,7 @@ Last updated: 2026-12-31 (rechecked: build, lint, 25 unit, 56 end-to-end and 94 
 
 | Area | Built |
 | --- | --- |
-| Project | NestJS 12, PostgreSQL with row-level security, migrations 0001 to 0010 (51 tables), Swagger at `/api/docs` |
+| Project | NestJS 12, PostgreSQL with row-level security, migrations 0001 to 0011 (51 tables), Swagger at `/api/docs` |
 | Sign-in | Email or mobile code, attempt limits, idle timeout, store choice, PIN switch, counter lock |
 | Roles and permissions | Three default roles and Cashier, 12 permission modules, custom roles, delegation limits, change history, safe deactivation |
 | Users | Add, edit, disable, reset PIN, search, roles for each store |

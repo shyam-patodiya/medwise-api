@@ -316,21 +316,50 @@ export class UsersService {
   }
 
   /**
-   * Opens the invitation again. The contacts stay as they were typed, so nobody
+   * Sends the invitation again. The contacts stay as they were typed, so nobody
    * can point the invitation of a person at an address of their own.
+   * While it is open its end stays the same; after that it is a new invitation (ADR 0020).
    */
   invite(auth: AuthContext, id: string) {
     return this.database.withContext(dbContext(auth), async (client) => {
       const user = await this.manageable(client, auth, id, 'create');
       if (!isInvitee(user.status)) throw notInvited();
-      // The details are unchanged, so an approval stays. Earlier codes stop working.
-      await client
-        .query(
-          `UPDATE app_user SET invitation_id = uuid_v7(), invited_until = now() + make_interval(days => $2)
-           WHERE id = $1`,
-          [id, INVITATION_DAYS],
-        )
-        .catch(contactTaken);
+      const { rows } = await client.query(
+        `SELECT coalesce(invited_until <= now(), true) AS over FROM app_user WHERE id = $1`,
+        [id],
+      );
+      const over = rows[0].over as boolean;
+      if (!over && user.status === 'pending_approval') {
+        throw new ApiException(
+          409,
+          'REQUEST_NOT_OPEN',
+          'This invitation waits for the Owner. It can be used only after the approval.',
+        );
+      }
+      if (over) {
+        // An approval was for the time that is over. Only an Owner renews it.
+        const renewed = user.status === 'invited' && auth.isOwner;
+        await client
+          .query(
+            `UPDATE app_user SET status = $2, invitation_id = uuid_v7(),
+               invited_until = now() + make_interval(days => $3),
+               approved_by = $4, approved_at = CASE WHEN $4::uuid IS NOT NULL THEN now() END
+             WHERE id = $1`,
+            [
+              id,
+              renewed ? 'invited' : 'pending_approval',
+              INVITATION_DAYS,
+              renewed ? auth.user.id : null,
+            ],
+          )
+          .catch(contactTaken);
+      } else {
+        // The details are unchanged, so an approval stays. Earlier codes stop working.
+        await client.query(
+          'UPDATE app_user SET invitation_id = uuid_v7() WHERE id = $1',
+          [id],
+        );
+      }
       await this.log(client, auth, `Invited ${user.name} again`, id, {});
       return this.read(client, id);
     });

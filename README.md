@@ -18,6 +18,7 @@ Backend for the Pharmacy Operations platform. NestJS 12, Node.js 24, PostgreSQL 
    `psql -U postgres -d pharmacy -v ON_ERROR_STOP=1 -f database/migrations/0008_legal_name_change.sql`
    `psql -U postgres -d pharmacy -v ON_ERROR_STOP=1 -f database/migrations/0009_account_security.sql`
    `psql -U postgres -d pharmacy -v ON_ERROR_STOP=1 -f database/migrations/0010_invitation_approval.sql`
+   `psql -U postgres -d pharmacy -v ON_ERROR_STOP=1 -f database/migrations/0011_plus_addresses.sql`
 
    For the Logicwise console (the tax evidence check), create its database login, add `PLATFORM_DATABASE_URL` to `.env` and add a System Administrator:
 
@@ -69,6 +70,7 @@ psql -U postgres -d pharmacy_test -q -v ON_ERROR_STOP=1 -f database/migrations/0
 psql -U postgres -d pharmacy_test -q -v ON_ERROR_STOP=1 -f database/migrations/0008_legal_name_change.sql
 psql -U postgres -d pharmacy_test -q -v ON_ERROR_STOP=1 -f database/migrations/0009_account_security.sql
 psql -U postgres -d pharmacy_test -q -v ON_ERROR_STOP=1 -f database/migrations/0010_invitation_approval.sql
+psql -U postgres -d pharmacy_test -q -v ON_ERROR_STOP=1 -f database/migrations/0011_plus_addresses.sql
 psql -U postgres -d pharmacy_test -f database/test.sql
 dropdb -U postgres pharmacy_test
 ```
