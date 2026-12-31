@@ -50,6 +50,11 @@ describe.skipIf(!adminUrl)('API documents (e2e)', () => {
       .map(([name]) => name);
     expect(open.sort()).toEqual([
       'post /api/v1/auth/code',
+      'post /api/v1/auth/invitation/start',
+      'post /api/v1/auth/invitation/verify',
+      'post /api/v1/auth/recovery/pin',
+      'post /api/v1/auth/recovery/start',
+      'post /api/v1/auth/recovery/verify',
       'post /api/v1/auth/verify',
     ]);
   });

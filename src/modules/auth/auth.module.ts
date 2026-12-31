@@ -7,6 +7,15 @@ import { AuditModule } from '../audit/audit.module.js';
 import { RoleModule } from '../role/role.module.js';
 import { StoreModule } from '../store/store.module.js';
 import { UserModule } from '../user/user.module.js';
+import { AccessRequestController } from './api/access-request.controller.js';
+import { AccountController } from './api/account.controller.js';
+import { RecoveryController } from './api/recovery.controller.js';
+import { AccountCompletionService } from './application/account-completion.service.js';
+import { CodesService } from './application/codes.service.js';
+import { ContactChangeService } from './application/contact-change.service.js';
+import { InvitationService } from './application/invitation.service.js';
+import { RecoveryService } from './application/recovery.service.js';
+import { SessionRevokeModule } from '../session-revoke/session-revoke.module.js';
 import { AuthController } from './api/auth.controller.js';
 import { AuthGuard } from './api/auth.guard.js';
 import { OtpSender } from './application/otp-sender.js';
@@ -20,6 +29,7 @@ import { SignInService } from './application/sign-in.service.js';
     RoleModule,
     StoreModule,
     UserModule,
+    SessionRevokeModule,
     // Per IP address, on top of the limits for each mobile number.
     ThrottlerModule.forRootAsync({
       inject: [ConfigService],
@@ -31,11 +41,21 @@ import { SignInService } from './application/sign-in.service.js';
       ],
     }),
   ],
-  controllers: [AuthController],
+  controllers: [
+    AuthController,
+    AccountController,
+    AccessRequestController,
+    RecoveryController,
+  ],
   providers: [
     SessionService,
     SignInService,
     OtpSender,
+    CodesService,
+    AccountCompletionService,
+    ContactChangeService,
+    InvitationService,
+    RecoveryService,
     { provide: APP_GUARD, useClass: AuthGuard },
   ],
 })

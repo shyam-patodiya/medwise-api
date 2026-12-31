@@ -11,7 +11,7 @@ export interface AuthContext {
     name: string;
     mobile: string;
     isPlatform: boolean;
-    /** A pharmacist without a PIN of their own sets one first (USR-03). */
+    /** A person without a PIN of their own sets one first (DEC-53). */
     mustSetPin?: boolean;
   };
   /** null for a Logicwise console user. */

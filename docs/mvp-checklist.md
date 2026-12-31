@@ -2,7 +2,7 @@
 
 Every requirement of the Final MVP PRD v1.4 (with ORG-06 and BIL-20), section 8, and where it stands. The PRD governs; this file only tracks progress. It covers this backend; screens belong to the frontend.
 
-Last updated: 2026-12-30 (rechecked: build, lint, 23 unit, 44 end-to-end and 94 database checks passed)
+Last updated: 2026-12-31 (rechecked: build, lint, 25 unit, 56 end-to-end and 94 database checks passed)
 
 ## Development done so far
 
@@ -10,7 +10,7 @@ Last updated: 2026-12-30 (rechecked: build, lint, 23 unit, 44 end-to-end and 94 
 
 | Area | Built |
 | --- | --- |
-| Project | NestJS 12, PostgreSQL with row-level security, migrations 0001 to 0008 (49 tables), Swagger at `/api/docs` |
+| Project | NestJS 12, PostgreSQL with row-level security, migrations 0001 to 0010 (51 tables), Swagger at `/api/docs` |
 | Sign-in | Email or mobile code, attempt limits, idle timeout, store choice, PIN switch, counter lock |
 | Roles and permissions | Three default roles and Cashier, 12 permission modules, custom roles, delegation limits, change history, safe deactivation |
 | Users | Add, edit, disable, reset PIN, search, roles for each store |
@@ -115,7 +115,7 @@ Follows PRD section 21 (module dependencies).
 | AUT-03 | Idle timeout | A | ✅ Done | Idle timeout from store settings, sent to the screen with the PIN length |
 | AUT-04 | Personal PIN to switch users | A | ✅ Done | PIN switch, PIN lock and counter lock held by the server (ADR 0011) |
 | AUT-05 | Immediate disable | A | ✅ Done | Disabled user loses sessions at once. Account suspension has no console yet |
-| AUT-06 | Email one-time code | B | ✅ Done | Email code by SMTP |
+| AUT-06 | Email one-time code | B | ✅ Done | Email code by SMTP, to confirmed contacts only. SMS has no provider, so mobile codes are not sent |
 | AUT-07 | Invitation link and customer self-setup | D | ⏸ Later |  |
 | AUT-08 | Sign-in events logged | A | ✅ Done | Sign-in, failure, PIN switch and lock are logged |
 | AUT-09 | Business-email default | C | ✅ Done | Email or mobile accepted |
@@ -175,11 +175,11 @@ Follows PRD section 21 (module dependencies).
 | ID | Requirement | Tier | Status | What is there or left |
 | --- | --- | :-: | --- | --- |
 | USR-01 | Owner creates Store Administrator | A | ✅ Done |  |
-| USR-02 | Staff users | A | ✅ Done |  |
+| USR-02 | Staff users | A | ✅ Done | Added as an invitation: no access until they confirm a contact and set a PIN; the Owner approves invitations made by others (DEC-54, DEC-56, ADR 0018 and 0019). The frontend does not show invitations yet |
 | USR-03 | Pharmacist role control | A | ✅ Done | Only the Owner; licence number required and its history kept (DEC-51). The licence on each approval comes with billing |
 | USR-04 | Staff list | A | ✅ Done | With role, status, last sign-in |
 | USR-05 | Reassign stores | A | ✅ Done |  |
-| USR-06 | Reset PIN and edit user | A | ✅ Done | A pharmacist sets their own PIN after a code sign-in (DEC-51). The frontend does not call this yet |
+| USR-06 | Reset PIN and edit user | A | ✅ Done | Sign-in contacts and PIN belong to the person; contact change and recovery built (DEC-53, DEC-54, ADR 0018). The frontend does not call these yet |
 | USR-07 | Attendant IDs without access | D | ⏸ Later |  |
 
 ### Medicine catalogue

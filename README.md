@@ -16,6 +16,8 @@ Backend for the Pharmacy Operations platform. NestJS 12, Node.js 24, PostgreSQL 
    `psql -U postgres -d pharmacy -v ON_ERROR_STOP=1 -f database/migrations/0006_pharmacist_pin.sql`
    `psql -U postgres -d pharmacy -v ON_ERROR_STOP=1 -f database/migrations/0007_tax_status.sql`
    `psql -U postgres -d pharmacy -v ON_ERROR_STOP=1 -f database/migrations/0008_legal_name_change.sql`
+   `psql -U postgres -d pharmacy -v ON_ERROR_STOP=1 -f database/migrations/0009_account_security.sql`
+   `psql -U postgres -d pharmacy -v ON_ERROR_STOP=1 -f database/migrations/0010_invitation_approval.sql`
 
    For the Logicwise console (the tax evidence check), create its database login, add `PLATFORM_DATABASE_URL` to `.env` and add a System Administrator:
 
@@ -37,7 +39,7 @@ Never connect the API as `postgres`: a superuser bypasses the rules that keep ow
 ## Try sign-in
 
 1. Open http://localhost:3000/api/docs.
-2. `POST /api/v1/auth/code` with `{"mobile":"9800000001"}`. No SMS provider is set yet, so the code is printed in the server log. With `{"email":"..."}` the code is emailed when `SMTP_USER` and `SMTP_PASSWORD` are set in `.env` (see `.env.example`).
+2. `POST /api/v1/auth/code` with `{"mobile":"9800000001"}`. No SMS provider is set yet, so a mobile code cannot be sent and no code is printed anywhere. Use `{"email":"..."}`, with `SMTP_USER` and `SMTP_PASSWORD` set in `.env` (see `.env.example`). Give your Owner user an email address first.
 3. `POST /api/v1/auth/verify` with the mobile and the code. Copy `token`.
 4. Press **Authorize**, paste the token, then call `GET /api/v1/auth/me`.
 
@@ -65,6 +67,8 @@ psql -U postgres -d pharmacy_test -q -v ON_ERROR_STOP=1 -f database/migrations/0
 psql -U postgres -d pharmacy_test -q -v ON_ERROR_STOP=1 -f database/migrations/0006_pharmacist_pin.sql
 psql -U postgres -d pharmacy_test -q -v ON_ERROR_STOP=1 -f database/migrations/0007_tax_status.sql
 psql -U postgres -d pharmacy_test -q -v ON_ERROR_STOP=1 -f database/migrations/0008_legal_name_change.sql
+psql -U postgres -d pharmacy_test -q -v ON_ERROR_STOP=1 -f database/migrations/0009_account_security.sql
+psql -U postgres -d pharmacy_test -q -v ON_ERROR_STOP=1 -f database/migrations/0010_invitation_approval.sql
 psql -U postgres -d pharmacy_test -f database/test.sql
 dropdb -U postgres pharmacy_test
 ```

@@ -8,8 +8,13 @@ const emailDuplicate = duplicateAs(
   'email',
   'This email address is already registered.',
 );
-/** Names the field that is already used: mobile, or email. */
-export const contactTaken = (error: unknown): never =>
-  (error as { constraint?: string }).constraint === 'app_user_email_once'
-    ? emailDuplicate(error)
-    : mobileDuplicate(error);
+/** Names the field that another account or open invitation holds. */
+export const contactTaken = (error: unknown): never => {
+  const { constraint, detail } = error as {
+    constraint?: string;
+    detail?: string;
+  };
+  const email =
+    constraint === 'contact_reservation_pkey' && detail?.includes('(email,');
+  return email ? emailDuplicate(error) : mobileDuplicate(error);
+};

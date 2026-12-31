@@ -218,10 +218,11 @@ describe.skipIf(!adminUrl)('legal entity and tax status (e2e)', () => {
     await call('post', 'users', owner, {
       name: 'Counter',
       mobile: '9800000071',
-      pin: '1234',
+      email: 'counter@example.test',
       roleId: roles.find((r) => r.name === 'Cashier')!.id,
       storeIds: [storeId],
     }).expect(201);
+    await server.accept('9800000071');
     const staff = (await server.signIn('9800000071')).token;
     for (const path of [
       'store',

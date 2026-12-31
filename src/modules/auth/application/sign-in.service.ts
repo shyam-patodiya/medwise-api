@@ -1,6 +1,6 @@
-import { randomInt } from 'node:crypto';
 import { Injectable } from '@nestjs/common';
 import type { PoolClient } from 'pg';
+import { maskContact } from '../../../common/security/mask.js';
 import { ApiException } from '../../../common/errors/api-error.exception.js';
 import {
   hashSecret,
@@ -14,15 +14,13 @@ import {
   type SignInUser,
 } from '../../user/application/user-sign-in.service.js';
 import { dbContext, type AuthContext } from './auth-context.js';
-import { OtpSender } from './otp-sender.js';
+import {
+  CODE_ATTEMPTS,
+  CodesService,
+  RESEND_SECONDS,
+} from './codes.service.js';
+import { confirmedContact } from './contacts.js';
 import { SessionService } from './session.service.js';
-
-export const CODE_MINUTES = 5;
-export const CODE_ATTEMPTS = 3;
-export const RESEND_SECONDS = 30;
-/** After this many codes, each further one waits for the lock time. */
-export const CODES_PER_WINDOW = 4;
-export const CODE_WINDOW_MINUTES = 30;
 
 interface Destination {
   mobile?: string;
@@ -31,22 +29,15 @@ interface Destination {
 
 const destinationOf = ({ mobile, email }: Destination) =>
   email
-    ? { channel: 'email' as const, to: email.toLowerCase() }
-    : { channel: 'sms' as const, to: mobile! };
-
-const wrongCode = () =>
-  new ApiException(
-    422,
-    'WRONG_CODE',
-    'The code is wrong or has expired.',
-    'code',
-  );
+    ? { type: 'email' as const, to: email.toLowerCase() }
+    : { type: 'mobile' as const, to: mobile! };
 
 const tooMany = (code: string, message: string, waitSec: number) =>
   new ApiException(429, code, message, null, Math.max(1, Math.ceil(waitSec)));
 
-const locked = (waitSec: number) =>
-  tooMany('LOCKED', 'Too many wrong codes. Try after 5 minutes.', waitSec);
+/** A code opens an account only through a contact the person has confirmed (DEC-54). */
+const maySignIn = (user: SignInUser | null, type: 'mobile' | 'email') =>
+  user?.status === 'active' && !!confirmedContact(user, type);
 
 @Injectable()
 export class SignInService {
@@ -56,69 +47,41 @@ export class SignInService {
     private readonly access: AccessService,
     private readonly sessions: SessionService,
     private readonly audit: AuditService,
-    private readonly sender: OtpSender,
+    private readonly codes: CodesService,
   ) {}
 
   /** Answers the same for a known and an unknown person, so accounts cannot be probed. */
   async requestCode(input: Destination) {
-    const { channel, to } = destinationOf(input);
-    this.sender.assertConfigured(channel);
-    const code = randomInt(0, 1_000_000).toString().padStart(6, '0');
-    const codeHash = await hashSecret(code);
-
-    const known = await this.database.withAuth(async (client) => {
-      // One request at a time for each destination, so the limits hold.
-      await client.query('SELECT pg_advisory_xact_lock(hashtext($1))', [to]);
-      await this.checkSendLimits(client, to);
-      await client.query(
-        `UPDATE otp_code SET consumed_at = now()
-         WHERE destination = $1 AND consumed_at IS NULL`,
-        [to],
-      );
-      await client.query(
-        `INSERT INTO otp_code (channel, destination, code_hash, expires_at)
-         VALUES ($1, $2, $3, now() + make_interval(mins => $4))`,
-        [channel, to, codeHash, CODE_MINUTES],
-      );
-      const user = await this.findUser(client, input);
-      return user?.status === 'active';
-    });
-    // Not awaited: a slow or failing mail server must not show who is registered.
-    if (known) void this.sender.send(channel, to, code);
+    const { type, to } = destinationOf(input);
+    await this.codes.send({ purpose: 'signin', to }, type, async (client) =>
+      maySignIn(await this.findUser(client, input), type),
+    );
     return { resendAfterSeconds: RESEND_SECONDS };
   }
 
   async verify(input: Destination & { code: string }, ipAddress?: string) {
-    const { to } = destinationOf(input);
-    // The try is counted and committed before the code is checked.
-    const attempt = await this.database.withAuth(async (client) => {
-      const { rows } = await client.query(
-        `UPDATE otp_code SET
-           attempts = attempts + 1,
-           expires_at = CASE WHEN attempts + 1 >= $2
-                             THEN now() + make_interval(mins => $3) ELSE expires_at END
-         WHERE id = (SELECT id FROM otp_code WHERE destination = $1
-                     ORDER BY created_at DESC LIMIT 1)
-           AND attempts < $2 AND consumed_at IS NULL AND expires_at > now()
-         RETURNING id, code_hash AS "codeHash", attempts`,
-        [to, CODE_ATTEMPTS, CODE_MINUTES],
-      );
-      return rows[0] as
-        { id: string; codeHash: string; attempts: number } | undefined;
-    });
-    const right =
-      !!attempt && (await verifySecret(input.code, attempt.codeHash));
+    const { type, to } = destinationOf(input);
+    const target = { purpose: 'signin' as const, to };
+    const attempt = await this.codes.attempt(target);
+    const right = await this.codes.matches(input.code, attempt);
 
     const user = await this.database.withAuth((client) =>
       this.findUser(client, input),
     );
-    if (!right || user?.status !== 'active') {
-      await this.log(user, `Sign-in with a code failed for ${to}`, ipAddress);
+    if (!right || !user || !maySignIn(user, type)) {
+      await this.log(
+        user,
+        `Sign-in with a code failed for ${maskContact(to)}`,
+        ipAddress,
+      );
       if (attempt?.attempts === CODE_ATTEMPTS) {
-        await this.log(user, `Locked ${to} for 5 minutes`, ipAddress);
-        throw locked(CODE_MINUTES * 60);
+        await this.log(
+          user,
+          `Locked ${maskContact(to)} for 5 minutes`,
+          ipAddress,
+        );
       }
-      throw attempt ? wrongCode() : await this.whyNoTry(to);
+      throw await this.codes.refusal(target, attempt);
     }
 
     const stores = (await this.sessions.load(user, null)).context.stores;
@@ -139,11 +102,7 @@ export class SignInService {
     }
 
     const session = await this.database.withAuth(async (client) => {
-      const used = await client.query(
-        'UPDATE otp_code SET consumed_at = now() WHERE id = $1 AND consumed_at IS NULL',
-        [attempt.id],
-      );
-      if (used.rowCount !== 1) throw wrongCode();
+      await this.codes.consume(client, attempt!.id);
       await this.users.markSignedIn(client, user.id);
       await this.audit.write(client, {
         orgId: user.orgId,
@@ -160,29 +119,6 @@ export class SignInService {
     };
   }
 
-  /** Why the last code takes no further try. The same for a known and an unknown person. */
-  private async whyNoTry(to: string): Promise<ApiException> {
-    const { rows } = await this.database.withAuth((client) =>
-      client.query(
-        `SELECT attempts, consumed_at IS NOT NULL AS used,
-                extract(epoch FROM expires_at - now())::float8 AS left
-         FROM otp_code WHERE destination = $1 ORDER BY created_at DESC LIMIT 1`,
-        [to],
-      ),
-    );
-    const last = rows[0];
-    if (!last || last.used) return wrongCode();
-    if (last.left <= 0) {
-      return new ApiException(
-        422,
-        'CODE_EXPIRED',
-        'The code has expired. Ask for a new one.',
-        'code',
-      );
-    }
-    return last.attempts >= CODE_ATTEMPTS ? locked(last.left) : wrongCode();
-  }
-
   /** People of the chosen store who have a PIN. */
   async counterUsers(auth: AuthContext) {
     if (!auth.orgId || !auth.storeId) {
@@ -194,16 +130,15 @@ export class SignInService {
       async (client) => {
         const ids = await this.access.userIdsOfStore(client, storeId);
         const people = await this.users.withPin(client, ids);
-        const approvers = await this.access.approverIds(client, ids);
-        // A pharmacist is listed only with a PIN nobody else chose (DEC-51).
+        // Only a PIN that the person chose themself counts (DEC-53).
         return people
-          .filter((p) => p.pinOwn || !approvers.has(p.id))
+          .filter((p) => p.pinOwn)
           .map(({ id, name }) => ({ id, name }));
       },
     );
   }
 
-  /** USR-03: the first PIN of a pharmacist, or the one after a reset. */
+  /** DEC-53 (5): everyone sets their own first PIN, and the one after a reset. */
   async setOwnPin(auth: AuthContext, pin: string, ipAddress?: string) {
     if (!auth.storeId) {
       throw new ApiException(403, 'STORE_NOT_CHOSEN', 'Choose a store first.');
@@ -212,7 +147,7 @@ export class SignInService {
       throw new ApiException(
         409,
         'PIN_ALREADY_SET',
-        'Your PIN is already set. The Owner can reset it.',
+        'Your PIN is already set. Change it with your present PIN.',
       );
     }
     if (!auth.byCode) {
@@ -239,7 +174,7 @@ export class SignInService {
         storeId: auth.storeId,
         userId: auth.user.id,
         eventType: 'user',
-        action: 'Pharmacist set an own PIN',
+        action: 'Set an own PIN',
         ipAddress,
       });
     });
@@ -248,6 +183,58 @@ export class SignInService {
     );
     const { context } = await this.sessions.load(user!, auth.storeId);
     return this.sessions.describe({ ...context, sessionId: auth.sessionId });
+  }
+
+  /** A change of my own PIN, proved by the present one. */
+  async changeOwnPin(
+    auth: AuthContext,
+    input: { currentPin: string; pin: string },
+    ipAddress?: string,
+  ) {
+    if (!auth.storeId) {
+      throw new ApiException(403, 'STORE_NOT_CHOSEN', 'Choose a store first.');
+    }
+    const length = auth.settings!.pinLength;
+    if (input.pin.length !== length) {
+      throw new ApiException(
+        400,
+        'VALIDATION',
+        `The PIN must be ${length} digits.`,
+        'pin',
+      );
+    }
+    const { user, allowed } = await this.database.withAuth(async (client) => ({
+      allowed: await this.users.startPinAttempt(client, auth.user.id),
+      user: (await this.users.findById(client, auth.user.id))!,
+    }));
+    if (!allowed) {
+      throw tooMany(
+        'PIN_LOCKED',
+        'Too many wrong PINs. Try after 5 minutes.',
+        user.pinLockedForSec,
+      );
+    }
+    if (!user.pinOwn || !(await verifySecret(input.currentPin, user.pinHash))) {
+      await this.log(user, 'PIN change failed', ipAddress, auth.storeId);
+      throw new ApiException(
+        422,
+        'PIN_WRONG',
+        'The PIN is wrong.',
+        'currentPin',
+      );
+    }
+    const hash = await hashSecret(input.pin);
+    await this.database.withContext(dbContext(auth), async (client) => {
+      await this.users.setOwnPin(client, user.id, hash);
+      await this.audit.write(client, {
+        orgId: auth.orgId,
+        storeId: auth.storeId,
+        userId: user.id,
+        eventType: 'user',
+        action: 'Changed the own PIN',
+        ipAddress,
+      });
+    });
   }
 
   async switchUser(
@@ -280,7 +267,7 @@ export class SignInService {
         user.pinLockedForSec,
       );
     }
-    if (!(await verifySecret(input.pin, user.pinHash))) {
+    if (!user.pinOwn || !(await verifySecret(input.pin, user.pinHash))) {
       await this.log(user, 'PIN switch failed', ipAddress, auth.storeId);
       // Read again: this try may have been the one that locked the PIN.
       const after = await this.database.withAuth((client) =>
@@ -316,33 +303,6 @@ export class SignInService {
       token: session.token,
       ...this.sessions.describe({ ...loaded.context, sessionId: session.id }),
     };
-  }
-
-  private async checkSendLimits(client: PoolClient, to: string): Promise<void> {
-    const { rows } = await client.query(
-      `SELECT count(*)::int AS sent,
-              extract(epoch FROM now() - max(created_at))::float8 AS "sinceLast",
-              extract(epoch FROM max(expires_at) FILTER (WHERE attempts >= $2) - now())::float8 AS "lockedFor"
-       FROM otp_code
-       WHERE destination = $1 AND created_at > now() - make_interval(mins => $3)`,
-      [to, CODE_ATTEMPTS, CODE_WINDOW_MINUTES],
-    );
-    const { sent, sinceLast, lockedFor } = rows[0];
-    if (lockedFor > 0) throw locked(lockedFor);
-    if (sent >= CODES_PER_WINDOW && sinceLast < CODE_MINUTES * 60) {
-      throw tooMany(
-        'TOO_MANY_CODES',
-        'Too many codes. Try again later.',
-        CODE_MINUTES * 60 - sinceLast,
-      );
-    }
-    if (sinceLast !== null && sinceLast < RESEND_SECONDS) {
-      throw tooMany(
-        'CODE_TOO_SOON',
-        'Wait 30 seconds before asking again.',
-        RESEND_SECONDS - sinceLast,
-      );
-    }
   }
 
   private findUser(

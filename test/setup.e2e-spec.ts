@@ -28,8 +28,7 @@ describe.skipIf(!adminUrl)('setup: store, users and roles (e2e)', () => {
   const person = (mobile: string, roleName: string, stores = [store1]) => ({
     name: `${roleName} ${mobile.slice(-2)}`,
     mobile,
-    // A pharmacist sets their own PIN (DEC-51).
-    ...(roleName === 'Pharmacist' ? {} : { pin: '1234' }),
+    email: `u${mobile}@example.test`,
     roleId: role[roleName],
     storeIds: stores,
   });
@@ -165,7 +164,7 @@ describe.skipIf(!adminUrl)('setup: store, users and roles (e2e)', () => {
       person(ADMIN, 'Store Administrator'),
     ).expect(201);
     user.admin = added.body.id;
-    expect(added.body.hasPin).toBe(true);
+    expect(added.body).toMatchObject({ status: 'invited', hasPin: false });
 
     const pharmacist = person(STAFF, 'Pharmacist');
     const refused = await call('post', 'users', owner, pharmacist).expect(422);
@@ -183,12 +182,14 @@ describe.skipIf(!adminUrl)('setup: store, users and roles (e2e)', () => {
       person(ADMIN, 'Store Administrator'),
     ).expect(409);
     expect(again.body.field).toBe('mobile');
-    await call('post', `users/${user.admin}/pin`, owner, {
-      pin: '123456',
-    }).expect(400);
+    // Nobody chooses a PIN for another person (DEC-53).
     await call('post', `users/${user.admin}/pin`, owner, {
       pin: '4321',
-    }).expect(204);
+    }).expect(403);
+    await call('post', 'users', owner, {
+      ...person('9800000019', 'Cashier'),
+      pin: '1234',
+    }).expect(403);
 
     const first = await call('get', 'users?limit=2', owner).expect(200);
     expect(first.body.items).toHaveLength(2);
@@ -250,6 +251,7 @@ describe.skipIf(!adminUrl)('setup: store, users and roles (e2e)', () => {
   });
 
   it('limits a Store Administrator', async () => {
+    await server.accept(ADMIN);
     admin = (await server.signIn(ADMIN)).token;
     await call('get', 'store', admin).expect(200);
     await call('put', 'store', admin, { rowVersion: 1 }).expect(403);
@@ -308,6 +310,11 @@ describe.skipIf(!adminUrl)('setup: store, users and roles (e2e)', () => {
       person('9800000013', 'Buyer'),
     ).expect(201);
     user.buyer = added.body.id;
+    expect(added.body.status).toBe('pending_approval');
+    await call('post', `users/${user.buyer}/invitation/approve`, owner, {
+      invitationId: added.body.invitationId,
+      howChecked: 'Met in the store',
+    }).expect(200);
   });
 
   it('keeps a Store Administrator from changing a role of another store', async () => {
@@ -331,6 +338,7 @@ describe.skipIf(!adminUrl)('setup: store, users and roles (e2e)', () => {
   });
 
   it('applies a change on the next request', async () => {
+    await server.accept('9800000013');
     const buyer = (await server.signIn('9800000013')).token;
     await call('get', 'users', buyer).expect(403);
     await call('post', `users/${user.buyer}/status`, admin, {

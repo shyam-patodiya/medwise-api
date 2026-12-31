@@ -22,6 +22,13 @@ export class UpdateUserDto {
   @MaxLength(100)
   name?: string;
 
+  /** The phone to reach the person on. Not a sign-in contact (DEC-53). */
+  @TrimToNull()
+  @ValidateIf(present)
+  @Matches(/^\d{10}$/, { message: 'Enter a 10-digit phone number.' })
+  contactPhone?: string | null;
+
+  /** Sign-in contact. Only the present value is accepted (DEC-53). */
   @Optional()
   @Matches(/^[6-9]\d{9}$/, { message: 'Enter a 10-digit mobile number.' })
   mobile?: string;

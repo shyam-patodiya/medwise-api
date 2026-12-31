@@ -159,8 +159,7 @@ export class SessionService {
         .filter((a) => a.storeId === null || a.storeId === chosen)
         .map((a) => a.roleId);
       context.rights = await this.access.rights(client, roleIds);
-      const approvers = await this.access.approverIds(client, [user.id]);
-      if (approvers.has(user.id) && !(user.pinHash && user.pinOwn)) {
+      if (!(user.pinHash && user.pinOwn)) {
         context.user.mustSetPin = true;
       }
       context.labels = await this.stores.labels(client);

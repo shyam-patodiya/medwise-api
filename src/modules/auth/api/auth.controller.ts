@@ -28,6 +28,7 @@ import { SessionService } from '../application/session.service.js';
 import { SignInService } from '../application/sign-in.service.js';
 import { AllowWhenLocked } from './allow-when-locked.decorator.js';
 import { CurrentAuth } from './current-auth.decorator.js';
+import { ChangeOwnPinDto } from './dto/account.dto.js';
 import { ChooseStoreDto } from './dto/choose-store.dto.js';
 import { SetOwnPinDto } from './dto/set-own-pin.dto.js';
 import { RequestCodeDto } from './dto/request-code.dto.js';
@@ -148,6 +149,22 @@ export class AuthController {
     @Ip() ip: string,
   ) {
     return this.signIn.setOwnPin(auth, dto.pin, ip);
+  }
+
+  @ApiBearerAuth()
+  @ApiOperation({ summary: 'Change my own PIN with the present one' })
+  @ApiNoContentResponse()
+  @ApiBadRequestResponse({ description: 'The request is not valid' })
+  @ApiUnprocessableEntityResponse({ description: 'The present PIN is wrong' })
+  @ApiTooManyRequestsResponse({ description: 'Too many tries' })
+  @HttpCode(204)
+  @Put('pin')
+  changeOwnPin(
+    @CurrentAuth() auth: AuthContext,
+    @Body() dto: ChangeOwnPinDto,
+    @Ip() ip: string,
+  ) {
+    return this.signIn.changeOwnPin(auth, dto, ip);
   }
 
   @ApiOperation({ summary: 'People of the store who can switch in by PIN' })

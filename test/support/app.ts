@@ -50,6 +50,7 @@ export async function startApp(database: string, controllers: Type[] = []) {
   const { AppModule } = await import('../../src/app.module.js');
   const { configureApp } = await import('../../src/app.setup.js');
   const sent = new Map<string, string>();
+  const notices: [string, string][] = [];
   const module = await Test.createTestingModule({
     imports: [AppModule],
     controllers,
@@ -57,6 +58,7 @@ export async function startApp(database: string, controllers: Type[] = []) {
     .overrideProvider(OtpSender)
     .useValue({
       assertConfigured: () => undefined,
+      notify: async (to: string, text: string) => void notices.push([to, text]),
       send: async (_channel: string, to: string, code: string) =>
         void sent.set(to, code),
     })
@@ -71,7 +73,20 @@ export async function startApp(database: string, controllers: Type[] = []) {
   return {
     db,
     sent,
+    notices,
     api,
+    /** An invited person confirms the mobile number and sets a PIN. */
+    async accept(mobile: string, pin = '1234') {
+      const contact = { type: 'mobile', value: mobile };
+      await api()
+        .post('/api/v1/auth/invitation/start')
+        .send(contact)
+        .expect(200);
+      await api()
+        .post('/api/v1/auth/invitation/verify')
+        .send({ ...contact, code: sent.get(mobile), pin })
+        .expect(204);
+    },
     async signIn(mobile: string) {
       await api().post('/api/v1/auth/code').send({ mobile }).expect(200);
       const { body } = await api()

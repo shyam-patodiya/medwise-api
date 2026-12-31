@@ -19,13 +19,24 @@ export class UserItemDto {
   mobile!: string;
   email!: string | null;
   pharmacistLicenceNo!: string | null;
-  status!: 'active' | 'disabled';
+  status!: 'pending_approval' | 'invited' | 'active' | 'disabled';
+  /** Send it back when approving. Changes with every change of an invitation. */
+  invitationId!: string;
+  invitedByName!: string | null;
+  invitedById!: string | null;
+  /** Never accepted and never signed in, so the contacts of an invitation can be corrected. */
+  neverUsed!: boolean;
+  approvedByName!: string | null;
+  approvedAt!: Date | null;
+  contactPhone!: string | null;
+  /** While invited. */
+  invitedUntil!: Date | null;
   hasPin!: boolean;
   lastSignInAt!: Date | null;
   rowVersion!: number;
   /** Approves prescriptions in at least one store. */
   approves!: boolean;
-  /** An approver who has not set their own PIN. */
+  /** Has not set their own PIN. */
   pinWaiting!: boolean;
   /** Oldest first. */
   licenceHistory!: LicenceChangeDto[];

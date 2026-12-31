@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import type { ClientBase } from 'pg';
 import { DatabaseService } from '../../../database/database.service.js';
+import { maskText } from '../../../common/security/mask.js';
 import { likeText, paged } from '../../../database/paged.js';
 import {
   dbContext,
@@ -145,8 +146,9 @@ export class AuditLogService {
         storeName: auth.stores.find((s) => s.id === row.store_id)?.name ?? '',
         userName: names.get(row.user_id ?? '') ?? '',
         type: row.type,
-        action: row.action,
-        detail: changes(row.old_value, row.new_value),
+        // Rows written before contacts were masked are masked here.
+        action: maskText(row.action),
+        detail: maskText(changes(row.old_value, row.new_value)),
       })),
       total,
       users: [...new Set(byName.map(([, name]) => name))],

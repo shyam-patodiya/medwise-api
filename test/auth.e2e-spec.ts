@@ -57,7 +57,7 @@ describe.skipIf(!adminUrl)('sign-in (e2e)', () => {
       ['cashier', CASHIER],
     ]) {
       ids[key] = await one(
-        `INSERT INTO app_user (org_id, name, mobile, pin_hash) VALUES ($1, $2, $3, $4) RETURNING id`,
+        `INSERT INTO app_user (org_id, name, mobile, pin_hash, pin_own) VALUES ($1, $2, $3, $4, true) RETURNING id`,
         [org, key, mobile, pin],
       );
     }

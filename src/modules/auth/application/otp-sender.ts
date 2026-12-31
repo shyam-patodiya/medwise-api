@@ -12,9 +12,9 @@ const SOCKET_TIMEOUT_MS = 20_000;
 const LOCAL_HOSTS = new Set(['localhost', '127.0.0.1', '::1']);
 
 /**
- * Delivers sign-in codes. Email goes by SMTP when SMTP_USER and SMTP_PASSWORD
- * are set. No SMS provider is chosen yet. A code that cannot be delivered goes
- * to the server log in development, and is refused in production.
+ * Delivers codes and account notices by SMTP when SMTP_USER and SMTP_PASSWORD
+ * are set. No SMS provider is chosen yet. A code that cannot be delivered is
+ * refused; no code is ever written to a log (DEC-53).
  */
 @Injectable()
 export class OtpSender {
@@ -25,22 +25,16 @@ export class OtpSender {
 
   assertConfigured(channel: CodeChannel): void {
     if (this.sendsEmail(channel)) return;
-    if (this.config.get('NODE_ENV', { infer: true }) === 'production') {
-      throw new ApiException(
-        503,
-        'CODE_SENDING_NOT_CONFIGURED',
-        'Sign-in codes cannot be sent yet.',
-      );
-    }
+    throw new ApiException(
+      503,
+      'CODE_SENDING_NOT_CONFIGURED',
+      'Codes cannot be sent to this contact yet.',
+    );
   }
 
   /** Never throws: the caller answers the same whether or not the send works. */
   async send(channel: CodeChannel, to: string, code: string): Promise<void> {
-    if (!this.sendsEmail(channel)) {
-      this.assertConfigured(channel);
-      this.logger.warn(`Development only: code for ${to} is ${code}`);
-      return;
-    }
+    this.assertConfigured(channel);
     try {
       await this.transport().sendMail({
         from: this.config.get('MAIL_FROM', { infer: true }),
@@ -59,6 +53,21 @@ export class OtpSender {
       this.logger.error(
         `The sign-in email was not sent (${reason ?? 'unknown'} ${responseCode ?? ''})`,
       );
+    }
+  }
+
+  /** Tells a person that their account changed. Never throws. */
+  async notify(to: string, text: string): Promise<void> {
+    if (!this.sendsEmail('email')) return;
+    try {
+      await this.transport().sendMail({
+        from: this.config.get('MAIL_FROM', { infer: true }),
+        to,
+        subject: 'Your Medwise sign-in was changed',
+        text,
+      });
+    } catch {
+      this.logger.error('An account notice was not sent.');
     }
   }
 

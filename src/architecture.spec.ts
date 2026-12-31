@@ -7,7 +7,9 @@ const ROOT = 'src/modules';
 
 /** The module that owns each table. Add a table here with the first code that uses it. */
 const OWNER: Record<string, string> = {
+  account_request: 'auth',
   app_user: 'user',
+  contact_reservation: 'user',
   user_licence_history: 'user',
   audit_log: 'audit',
   customer: 'customer',

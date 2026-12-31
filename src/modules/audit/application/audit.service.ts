@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import type { ClientBase } from 'pg';
+import { maskContact, maskText } from '../../../common/security/mask.js';
 
 export interface AuditEntry {
   orgId?: string | null;
@@ -39,6 +40,12 @@ export interface AuditRow {
   createdAt: Date;
 }
 
+/** Sign-in contacts are stored masked (DEC-53 (7)). */
+const masked = (key: string, value: unknown) =>
+  (key === 'mobile' || key === 'email') && typeof value === 'string' && value
+    ? maskContact(value)
+    : value;
+
 /** The only writer of audit_log. Pass the client of the change, so both commit together. */
 @Injectable()
 export class AuditService {
@@ -52,11 +59,11 @@ export class AuditService {
         entry.storeId ?? null,
         entry.userId ?? null,
         entry.eventType,
-        entry.action,
+        maskText(entry.action),
         entry.entityType ?? null,
         entry.entityId ?? null,
-        entry.oldValue ? JSON.stringify(entry.oldValue) : null,
-        entry.newValue ? JSON.stringify(entry.newValue) : null,
+        entry.oldValue ? JSON.stringify(entry.oldValue, masked) : null,
+        entry.newValue ? JSON.stringify(entry.newValue, masked) : null,
         entry.ipAddress || null,
       ],
     );

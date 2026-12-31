@@ -33,7 +33,13 @@ export class CreateUserDto {
   @MaxLength(60)
   pharmacistLicenceNo?: string | null;
 
-  /** For switching at the counter. Left out for a pharmacist, who sets their own (DEC-51). */
+  /** The phone to reach the person on. Not a sign-in contact (DEC-53). */
+  @TrimToNull()
+  @ValidateIf(present)
+  @Matches(/^\d{10}$/, { message: 'Enter a 10-digit phone number.' })
+  contactPhone?: string | null;
+
+  /** Refused: each person sets their own PIN (DEC-53). */
   @ValidateIf(present)
   @Matches(/^\d{4,6}$/, { message: 'Enter a PIN of digits.' })
   pin?: string;

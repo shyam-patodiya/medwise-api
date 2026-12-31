@@ -161,6 +161,7 @@ describe.skipIf(!adminUrl)(
       const pharmacist = {
         name: 'Meera',
         mobile: '9800000061',
+        email: 'meera@example.test',
         pharmacistLicenceNo: 'PH-1',
         roleId: roleId('Pharmacist'),
         storeIds,
@@ -169,11 +170,8 @@ describe.skipIf(!adminUrl)(
       const chosen = await call('post', 'users', {
         ...pharmacist,
         pin: '1111',
-      }).expect(422);
-      expect(chosen.body).toMatchObject({
-        code: 'PIN_NOT_ALLOWED',
-        field: 'pin',
-      });
+      }).expect(403);
+      expect(chosen.body.code).toBe('NO_PERMISSION');
       const made = (await call('post', 'users', pharmacist).expect(201)).body;
       expect(made).toMatchObject({
         approves: true,
@@ -185,20 +183,9 @@ describe.skipIf(!adminUrl)(
       ]);
       await call('post', `users/${made.id}/pin`, { pin: '1111' }).expect(403);
 
-      // The pharmacist signs in with a code and sets the PIN.
-      const session = (await server.signIn(pharmacist.mobile)) as {
-        token: string;
-        user?: { mustSetPin?: boolean };
-      };
-      expect(session.user?.mustSetPin).toBe(true);
-      await call('post', 'auth/pin', { pin: '12' }, session.token).expect(400);
-      const set = await call(
-        'post',
-        'auth/pin',
-        { pin: '2468' },
-        session.token,
-      ).expect(200);
-      expect(set.body.user.mustSetPin).toBeUndefined();
+      // The pharmacist accepts the invitation and sets the PIN there.
+      await server.accept(pharmacist.mobile, '2468');
+      const session = await server.signIn(pharmacist.mobile);
       const again = await call(
         'post',
         'auth/pin',
@@ -231,10 +218,11 @@ describe.skipIf(!adminUrl)(
       await call('post', 'users', {
         name: 'Priya',
         mobile: '9800000062',
-        pin: '1234',
+        email: 'priya@example.test',
         roleId: roleId('Cashier'),
         storeIds,
       }).expect(201);
+      await server.accept('9800000062');
       const cashier = (await server.signIn('9800000062')).token;
       const doctor = { name: 'Dr A', regNo: 'R-1', active: true };
       await call('post', 'doctors', doctor, cashier).expect(403);

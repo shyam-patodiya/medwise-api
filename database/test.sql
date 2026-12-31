@@ -230,7 +230,7 @@ SELECT pg_temp.sell3('a0000000-0000-0000-0000-000000000013',NULL,1,NULL,'a000000
 SELECT expect('a prescription is saved once per bill', $q$INSERT INTO prescription (org_id,store_id,bill_id,doctor_id,doctor_reg_no,prescription_date) SELECT org_id,store_id,bill_id,doctor_id,doctor_reg_no,prescription_date FROM prescription LIMIT 1$q$, 'duplicate key');
 SELECT expect('a prescription cannot be changed', $q$UPDATE prescription SET doctor_reg_no = 'x'$q$, 'permission denied');
 SELECT expect('a line cannot use another bill''s prescription', $q$INSERT INTO prescription_line (org_id,store_id,bill_line_id,prescription_id,approved_by) SELECT l.org_id,l.store_id,l.id,p.id,app_user_id() FROM bill_line l JOIN prescription p ON p.bill_id <> l.bill_id LIMIT 1$q$, 'another bill');
-SELECT expect('an email belongs to one user', $q$INSERT INTO app_user (org_id,name,mobile,email) VALUES (app_org_id(),'x','9820000091','a@x.in'),(app_org_id(),'y','9820000092','A@X.IN')$q$, 'app_user_email_once');
+SELECT expect('an email belongs to one user', $q$INSERT INTO app_user (org_id,name,mobile,email) VALUES (app_org_id(),'x','9820000091','a@x.in'),(app_org_id(),'y','9820000092','A@X.IN')$q$, 'contact_reservation_pkey');
 
 -- Account, stores and dashboard
 INSERT INTO t_result SELECT 'store IDs run in order', next_store_code('MH','Pune','R') = 'MH-PUN-R-001' AND next_store_code('MH','Pune','R') = 'MH-PUN-R-002';
